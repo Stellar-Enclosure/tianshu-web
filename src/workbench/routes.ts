@@ -57,6 +57,17 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     defaultGroupLabel: GROUP_LABELS.runtime.fallback,
   },
   {
+    pageId: 'tianshu.page.operationLogs',
+    pattern: '/operation-logs',
+    pageResourceKey: 'tianshu.page.operationLogs',
+    menuResourceKey: 'tianshu.menu.operationLogs',
+    navLabelKey: 'nav.operationLogs',
+    defaultLabel: 'Operation logs',
+    groupKey: 'runtime',
+    groupLabelKey: GROUP_LABELS.runtime.labelKey,
+    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
+  },
+  {
     pageId: 'tianshu.page.publishTasks',
     pattern: '/publish-tasks',
     pageResourceKey: 'tianshu.page.publishTasks',

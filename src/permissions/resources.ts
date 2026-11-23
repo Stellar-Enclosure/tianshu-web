@@ -1,5 +1,5 @@
 import {defineResources, defineMessages} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
-import {READ, WRITE, PUBLISH, CACHE, AI_READ, AI_WRITE, AI_PUBLISH, NAMESPACE_TEMPLATE_SYSTEM, NAMESPACE_TEMPLATE_PERSONAL, NAMESPACE_EXPORT, SI_READ, SI_WRITE, SI_PUBLISH, SI_PROMOTE, SI_ARCHIVE, SI_BINDING_WRITE, SI_INDEX_MANAGE} from './permissions'
+import {OPERATION_LOG_READ, OPERATION_LOG_DETAIL, READ, WRITE, PUBLISH, CACHE, AI_READ, AI_WRITE, AI_PUBLISH, NAMESPACE_TEMPLATE_SYSTEM, NAMESPACE_TEMPLATE_PERSONAL, NAMESPACE_EXPORT, SI_READ, SI_WRITE, SI_PUBLISH, SI_PROMOTE, SI_ARCHIVE, SI_BINDING_WRITE, SI_INDEX_MANAGE} from './permissions'
 
 export const resources = defineResources([
   {"key": "tianshu.app.console", "type": "APP", "target": {"applicationCode": "tianshu"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.app.console"}},
@@ -32,6 +32,9 @@ export const resources = defineResources([
   {"key": "tianshu.menu.namespaces", "type": "MENU", "target": {"route": "/namespaces", "parentKey": "tianshu.app.console"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.menu.namespaces"}},
   {"key": "tianshu.page.bindings", "type": "PAGE", "target": {"route": "/bindings"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.page.bindings"}},
   {"key": "tianshu.menu.bindings", "type": "MENU", "target": {"route": "/bindings", "parentKey": "tianshu.app.console"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.menu.bindings"}},
+  {"key": "tianshu.page.operationLogs", "type": "PAGE", "target": {"route": "/operation-logs"}, "requirement": {"mode": "ALL", "codes": [OPERATION_LOG_READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.page.operationLogs"}},
+  {"key": "tianshu.menu.operationLogs", "type": "MENU", "target": {"route": "/operation-logs", "parentKey": "tianshu.app.console"}, "requirement": {"mode": "ALL", "codes": [OPERATION_LOG_READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.menu.operationLogs"}},
+  {"key": "tianshu.button.OperationLogsPage.detail", "type": "BUTTON", "target": {"component": "src/pages/OperationLogsPage.tsx", "action": "detail"}, "requirement": {"mode": "ALL", "codes": [OPERATION_LOG_READ, OPERATION_LOG_DETAIL]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.button.OperationLogsPage.detail"}},
   {"key": "tianshu.page.publishTasks", "type": "PAGE", "target": {"route": "/publish-tasks"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.page.publishTasks"}},
   {"key": "tianshu.menu.publishTasks", "type": "MENU", "target": {"route": "/publish-tasks", "parentKey": "tianshu.app.console"}, "requirement": {"mode": "ALL", "codes": [READ]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.menu.publishTasks"}},
   {"key": "tianshu.page.cache", "type": "PAGE", "target": {"route": "/cache"}, "requirement": {"mode": "ALL", "codes": [CACHE]}, "i18n": {"pageCode": "tianshu.web.permissions", "labelKey": "tianshu.page.cache"}},
@@ -83,6 +86,9 @@ export const resources = defineResources([
  ] as const)
 
 export const resourceMessages = defineMessages([
+  {"pageCode": "tianshu.web.permissions", "key": "tianshu.page.operationLogs", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "操作日志", "en-US": "Operation logs"}},
+  {"pageCode": "tianshu.web.permissions", "key": "tianshu.menu.operationLogs", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "操作日志", "en-US": "Operation logs"}},
+  {"pageCode": "tianshu.web.permissions", "key": "tianshu.button.OperationLogsPage.detail", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "查看操作日志详情", "en-US": "Read operation log details"}},
   {"pageCode": "tianshu.web.permissions", "key": "tianshu.app.console", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "天枢管理控制台", "en-US": "Tianshu management console"}},
   {"pageCode": "tianshu.web.permissions", "key": "tianshu.page.login", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "登录", "en-US": "Sign in"}},
   {"pageCode": "tianshu.web.permissions", "key": "tianshu.page.registry", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "服务注册", "en-US": "Service registry"}},

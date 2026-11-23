@@ -26,6 +26,7 @@ import EnvPage from './pages/EnvPage'
 import AppsPage from './pages/AppsPage'
 import NamespacesPage from './pages/NamespacesPage'
 import PublishTasksPage from './pages/PublishTasksPage'
+import OperationLogsPage from './pages/OperationLogsPage'
 import CachePage from './pages/CachePage'
 import InstancesPage from './pages/InstancesPage'
 import BindingsPage from './pages/BindingsPage'
@@ -79,6 +80,7 @@ const businessChildren = [
   {path: 'apps', element: <RequirePermission resourceKey="tianshu.page.apps"><PageLanguageBoundary pageCode="tianshu.apps"><AppsPage /></PageLanguageBoundary></RequirePermission>},
   {path: 'namespaces', element: <RequirePermission resourceKey="tianshu.page.namespaces"><PageLanguageBoundary pageCode="tianshu.namespaces"><NamespacesPage /></PageLanguageBoundary></RequirePermission>},
   {path: 'bindings', element: <RequirePermission resourceKey="tianshu.page.bindings"><PageLanguageBoundary pageCode="tianshu.bindings"><BindingsPage /></PageLanguageBoundary></RequirePermission>},
+  {path: 'operation-logs', element: <RequirePermission resourceKey="tianshu.page.operationLogs"><PageLanguageBoundary pageCode="tianshu.operationLogs"><OperationLogsPage /></PageLanguageBoundary></RequirePermission>},
   {path: 'publish-tasks', element: <RequirePermission resourceKey="tianshu.page.publishTasks"><PageLanguageBoundary pageCode="tianshu.publishTasks"><PublishTasksPage /></PageLanguageBoundary></RequirePermission>},
   {path: 'cache', element: <RequirePermission resourceKey="tianshu.page.cache"><PageLanguageBoundary pageCode="tianshu.cache"><CachePage /></PageLanguageBoundary></RequirePermission>},
   {path: 'instances', element: <RequirePermission resourceKey="tianshu.page.instances"><PageLanguageBoundary pageCode="tianshu.instances"><InstancesPage /></PageLanguageBoundary></RequirePermission>},

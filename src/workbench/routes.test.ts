@@ -83,6 +83,7 @@ const SPEC_TIANSHU_PATTERNS = [
   '/namespaces',
   '/bindings',
   '/publish-tasks',
+  '/operation-logs',
   '/cache',
   '/instances',
   '/ai/prompts',
@@ -97,15 +98,26 @@ const SPEC_TIANSHU_PATTERNS = [
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 19 Spec §12.1 templates and excludes login/oauth callbacks', () => {
+  it('registers all 20 administration templates and excludes login/oauth callbacks', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(19)
+    expect(patterns).toHaveLength(20)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
     expect(patterns.some((pattern) => pattern.includes('oidc/callback'))).toBe(false)
 
     const publishTasks = tianshuWorkbenchRoutes.find((route) => route.pattern === '/publish-tasks')
     expect(publishTasks?.queryKeys).toContain('changeId')
+  })
+
+  it('exposes operation logs only with their dedicated audit read permission', () => {
+    const base = permissionSnapshot('1001')
+    expect(buildTianshuCatalogPages(evaluatorFor(base)).some(page => page.pattern === '/operation-logs')).toBe(false)
+    const audit = {...base, permissionCodes: [...base.permissionCodes, 'TIANSHU_OPERATION_LOG_READ']}
+    const pages = buildTianshuCatalogPages(evaluatorFor(audit))
+    expect(pages.find(page => page.pattern === '/operation-logs')).toMatchObject({
+      pageId: 'tianshu.page.operationLogs', groupKey: 'runtime',
+    })
+    expect(matchTianshuRoute('/operation-logs')?.route.pageResourceKey).toBe('tianshu.page.operationLogs')
   })
 
   it('prefers static /si/resources/new over /si/resources/:id and preserves wide string IDs', () => {

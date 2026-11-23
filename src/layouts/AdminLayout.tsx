@@ -42,6 +42,7 @@ const navigation: readonly EnterpriseNavigationItem[] = [
   { key: 'runtime', label: 'nav.runtime', icon: <ClusterOutlined />, children: [
     { key: 'registry', label: 'nav.registry', path: '/registry', icon: <ClusterOutlined /> },
     { key: 'instances', label: 'nav.instances', path: '/instances', icon: <ClusterOutlined /> },
+    { key: 'operation-logs', label: 'nav.operationLogs', path: '/operation-logs', icon: <FileTextOutlined /> },
     { key: 'publish-tasks', label: 'nav.publishTasks', path: '/publish-tasks', icon: <DeploymentUnitOutlined /> },
     { key: 'cache', label: 'nav.cache', path: '/cache', icon: <DatabaseOutlined /> },
   ] },

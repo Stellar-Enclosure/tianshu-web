@@ -6,12 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminLayout from './AdminLayout'
 
 const logout = vi.fn()
+const audit = vi.hoisted(() => ({allowed: false}))
 
 type WujieTestWindow = Window & { $wujie?: { props?: { embedded?: boolean } } }
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
-    authorization: authorizationFixture(),
+    authorization: (() => {
+      const authorization = authorizationFixture()
+      return audit.allowed ? {...authorization, snapshot: {...authorization.snapshot,
+        permissionCodes: [...authorization.snapshot.permissionCodes, 'TIANSHU_OPERATION_LOG_READ']}} : authorization
+    })(),
     identity: 'Mario',
     loading: false,
     login: vi.fn(),
@@ -43,6 +48,7 @@ const renderLayout = (path = '/registry', embedded = false) => {
         <Routes>
           <Route path="/" element={<AdminLayout />}>
             <Route path="registry" element={<div>注册页内容</div>} />
+            <Route path="operation-logs" element={<div>audit page</div>} />
             <Route path="instances" element={<div>实例页内容</div>} />
             <Route path="metadata/i18n" element={<div>页面多语种内容</div>} />
           </Route>
@@ -54,6 +60,7 @@ const renderLayout = (path = '/registry', embedded = false) => {
 
 beforeEach(() => {
   logout.mockClear()
+  audit.allowed = false
 })
 
 afterEach(() => {
@@ -83,6 +90,16 @@ describe('AdminLayout', () => {
     expect(screen.getByText('Mario')).toBeInTheDocument()
     expect(screen.getByText('注册页内容')).toBeInTheDocument()
     expect(screen.getByText('版本 v0.0.1')).toBeInTheDocument()
+  })
+
+  it('shows and highlights operation logs only after the dedicated read grant', () => {
+    setViewport(1280)
+    const view = renderLayout()
+    expect(screen.queryByText('操作日志')).not.toBeInTheDocument()
+    view.unmount()
+    audit.allowed = true
+    renderLayout('/operation-logs')
+    expect(screen.getByText('操作日志').closest('.ant-menu-item')).toHaveClass('ant-menu-item-selected')
   })
 
   it('highlights the navigation item matching the current route', () => {
