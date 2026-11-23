@@ -2405,7 +2405,9 @@
       "table.resource": "Resource",
       "table.source": "Source",
       "time.zone": "Times are shown in {{timeZone}}",
-      "title": "Operation logs"
+      "title": "Operation logs",
+      "filter.dateFrom": "Start date (inclusive)",
+      "filter.dateTo": "End date (inclusive)"
     },
     "zh-CN": {
       "api.detail": "查看操作日志详情",
@@ -2472,7 +2474,9 @@
       "table.resource": "对象",
       "table.source": "来源",
       "time.zone": "时间按 {{timeZone}} 显示",
-      "title": "操作日志"
+      "title": "操作日志",
+      "filter.dateFrom": "起始日期（包含）",
+      "filter.dateTo": "结束日期（包含）"
     }
   }
 }

@@ -1,7 +1,9 @@
 import {useQuery} from '@tanstack/react-query'
 import {WorkspaceList, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, Descriptions, Drawer, Grid, Input, InputNumber, Select, Space, Table, Typography} from 'antd'
+import {Alert, Button, DatePicker, Descriptions, Drawer, Grid, Input, InputNumber, Select, Space, Table, Typography} from 'antd'
 import type {TableColumnsType} from 'antd'
+import type {Dayjs} from 'dayjs'
+import {Link} from 'react-router-dom'
 import {useRef, useState} from 'react'
 import {DdcApiError} from '../api/client'
 import {
@@ -20,21 +22,34 @@ const textFilters = [
   ['bizCode', 128], ['namespaceCode', 128], ['env', 32], ['appCode', 128],
 ] as const
 
+// A browser-local calendar day can span 23 or 25 hours. Resolve both local
+// midnights independently and keep server-provided exact locators as strings.
+export function operationLogDateWindow(dates: readonly [Dayjs | null, Dayjs | null]) {
+  const [first, last] = dates
+  if (!first || !last) throw new DdcApiError(400, 'TIANSHU_INVALID_REQUEST', 'TIANSHU_INVALID_REQUEST')
+  return {
+    from: new Date(first.year(), first.month(), first.date()).toISOString(),
+    to: new Date(last.year(), last.month(), last.date() + 1).toISOString(),
+  }
+}
+
 export default function OperationLogsPage() {
   const {t} = usePageMessages('tianshu.operationLogs')
   const {authorization, tenantId, sessionGeneration} = useAuth()
   const allowed = useDdcPermission('tianshu.page.operationLogs')
   const detailAllowed = useDdcPermission('tianshu.button.OperationLogsPage.detail')
+  const publishAllowed = useDdcPermission('tianshu.page.publishTasks')
   const identity = JSON.stringify([tenantId, sessionGeneration, authorization?.binding,
     authorization?.snapshot.permissionCodes])
   if (!allowed) return <Alert type="warning" title={t('error.denied')} />
-  return <OperationLogSession key={identity} identity={identity} detailAllowed={detailAllowed} />
+  return <OperationLogSession key={identity} identity={identity} detailAllowed={detailAllowed} publishAllowed={publishAllowed} />
 }
 
-function OperationLogSession({identity, detailAllowed}: {identity: string; detailAllowed: boolean}) {
+function OperationLogSession({identity, detailAllowed, publishAllowed}: {identity: string; detailAllowed: boolean; publishAllowed: boolean}) {
   const {t, locale} = usePageMessages('tianshu.operationLogs')
   const {embedded, active} = useEmbeddedWorkbench()
   const [draft, setDraft] = useState<OperationLogPageQuery>({limit: 50})
+  const [dates, setDates] = useState<[Dayjs | null, Dayjs | null] | null>(null)
   const [pages, setPages] = useState<OperationLogPageQuery[]>([{limit: 50}])
   const [pageIndex, setPageIndex] = useState(0)
   const [selected, setSelected] = useState<OperationLogSummary | null>(null)
@@ -73,6 +88,7 @@ function OperationLogSession({identity, detailAllowed}: {identity: string; detai
   }
   const reset = () => {
     setDraft({limit: 50})
+    setDates(null)
     setPages([{limit: 50}])
     setPageIndex(0)
     setSelected(null)
@@ -91,7 +107,10 @@ function OperationLogSession({identity, detailAllowed}: {identity: string; detai
     </Typography.Text>
   const detailItems = (value: OperationLogDetail) => [
     {key: 'eventId', label: t('detail.eventId'), children: text(value.eventId, true)},
-    {key: 'operationId', label: t('detail.operationId'), children: text(value.operationId, true)},
+    {key: 'operationId', label: t('detail.operationId'), children:
+      publishAllowed && value.resourceType === 'CONFIG' && typeof value.details.changeId === 'string'
+        ? <Link to={'/publish-tasks?changeId=' + encodeURIComponent(value.details.changeId)}>{value.operationId}</Link>
+        : text(value.operationId, true)},
     {key: 'schemaVersion', label: t('detail.schemaVersion'), children: text(value.schemaVersion)},
     {key: 'moduleCode', label: t('detail.moduleCode'), children: text(value.moduleCode)},
     {key: 'source', label: t('table.source'), children: text(value.sourceService)},
@@ -141,10 +160,12 @@ function OperationLogSession({identity, detailAllowed}: {identity: string; detai
     <WorkspaceList ariaLabel={t('title')}
       filters={<form onSubmit={event => { event.preventDefault(); applyFilters() }}>
         <Space wrap>
-          {(['from', 'to'] as const).map(key => <Input key={key} aria-label={t('filter.' + key)}
-            style={{width: 320}} value={draft[key] ?? ''}
-            placeholder={list.data?.[key]} maxLength={64}
-            onChange={event => setDraft({...draft, [key]: event.target.value})} />)}
+          <DatePicker.RangePicker value={dates} format="YYYY-MM-DD"
+            placeholder={[t('filter.dateFrom'), t('filter.dateTo')]}
+            onChange={value => {
+              setDates(value)
+              setDraft({...draft, ...(value ? operationLogDateWindow(value) : {from: undefined, to: undefined})})
+            }} />
           {textFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
             style={{width: 230}} maxLength={max} placeholder={t('filter.' + key)}
             value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />)}

@@ -7,11 +7,13 @@ import {getOperationLogDetail, pageOperationLogs, type OperationLogDetail, type 
 import {gatewayAuth} from '../auth/gatewayAuth'
 import type {TianshuAuthorization} from '../auth/AuthContext'
 import {authorizationFixture} from '../test/permissionFixture'
+import {fixtureT} from '../test/i18nFixture'
 import {render} from '@testing-library/react'
 import {QueryClientProvider} from '@tanstack/react-query'
 import {App as AntdApp} from 'antd'
 import {createDdcQueryClient} from '../query/queryClient'
-import OperationLogsPage from './OperationLogsPage'
+import OperationLogsPage, {operationLogDateWindow} from './OperationLogsPage'
+import dayjs from 'dayjs'
 
 const state = vi.hoisted(() => ({authorization: undefined as TianshuAuthorization | undefined, locale: 'zh-CN'}))
 vi.unmock('../permissions/access')
@@ -56,9 +58,9 @@ const response = (data: unknown, status = 200) => new Response(
     : {success: false, code: status, status: 'ERROR', message: 'controlled failure', data: null, timestamp: 1}),
   {status, headers: {'Content-Type': 'application/json'}},
 )
-const authorize = (codes = [READ, DETAIL], tenantId = '1001') => {
+const authorize = (codes = [READ, DETAIL], tenantId = '1001', configRead = true) => {
   const authorization = authorizationFixture(tenantId)
-  const snapshot = {...authorization.snapshot, permissionCodes: ['TIANSHU_READ', ...codes]}
+  const snapshot = {...authorization.snapshot, permissionCodes: [...(configRead ? ['TIANSHU_READ'] : []), ...codes]}
   state.authorization = {...authorization, snapshot, binding: snapshotContext(snapshot, gatewayAuth.context.epoch)}
   setDdcExpectedTenantId(tenantId)
 }
@@ -113,7 +115,66 @@ describe('operation log read contract', () => {
   })
 })
 
+describe('browser-local calendar boundaries', () => {
+  it.each([
+    ['2026-03-08', '2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z', 23],
+    ['2026-11-01', '2026-11-01T04:00:00.000Z', '2026-11-02T05:00:00.000Z', 25],
+  ])('resolves both local midnights independently for %s', (date, expectedFrom, expectedTo, hours) => {
+    const previousZone = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    try {
+      const window = operationLogDateWindow([dayjs(date), dayjs(date)])
+      expect(window).toEqual({from: expectedFrom, to: expectedTo})
+      expect((Date.parse(window.to) - Date.parse(window.from)) / 3_600_000).toBe(hours)
+    } finally {
+      if (previousZone === undefined) delete process.env.TZ
+      else process.env.TZ = previousZone
+    }
+  })
+})
+
 describe('OperationLogsPage', () => {
+  it('keeps the publication relation as text without the existing publication page permission', async () => {
+    authorize([READ, DETAIL], '1001', false)
+    show()
+    fireEvent.click(await screen.findByRole('button', {name: '查看详情'}))
+    await screen.findByText(detail.handlerMethod)
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).getByText('change-23').closest('a')).toBeNull()
+  })
+
+  it('converts an inclusive local date range across spring DST into a 23-hour UTC window', async () => {
+    const previousZone = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    vi.useFakeTimers({shouldAdvanceTime: true})
+    vi.setSystemTime(new Date('2026-03-08T12:00:00Z'))
+    const springAt = '2026-03-08T06:30:00.123456Z'
+    vi.mocked(fetch).mockImplementation(async input => {
+      const url = new URL(String(input))
+      if (!url.pathname.endsWith('/page')) return response({...detail, occurredAt: springAt})
+      return response(url.searchParams.has('from')
+        ? {...page([{...row, occurredAt: springAt}]), from: '2026-03-08T05:00:00.000Z', to: '2026-03-09T04:00:00.000Z'}
+        : page())
+    })
+    try {
+      show()
+      await screen.findByText('user:alice')
+      fireEvent.click(screen.getByPlaceholderText(fixtureT('tianshu.operationLogs')('filter.dateFrom')))
+      fireEvent.click((await screen.findAllByTitle('2026-03-08'))[0])
+      fireEvent.click((await screen.findAllByTitle('2026-03-08'))[0])
+      fireEvent.click(screen.getByRole('button', {name: '查询'}))
+      await waitFor(() => expect(listCalls().at(-1)!.searchParams.get('from')).toBe('2026-03-08T05:00:00.000Z'))
+      expect(listCalls().at(-1)!.searchParams.get('to')).toBe('2026-03-09T04:00:00.000Z')
+      fireEvent.click(await screen.findByRole('button', {name: '查看详情'}))
+      await screen.findByText(detail.handlerMethod)
+      expect(detailCalls().at(-1)!.searchParams.get('occurredAt')).toBe(springAt)
+    } finally {
+      vi.useRealTimers()
+      if (previousZone === undefined) delete process.env.TZ
+      else process.env.TZ = previousZone
+    }
+  })
+
   it('retains the server time window and exact cursor while moving between visited pages', async () => {
     vi.mocked(fetch).mockImplementation(async input => {
       const query = new URL(String(input)).searchParams
@@ -140,6 +201,7 @@ describe('OperationLogsPage', () => {
     expect(within(drawer).getByText(detail.requestUrl!)).toBeInTheDocument()
     expect(within(drawer).getByText(detail.requestUrl!).closest('a')).toBeNull()
     expect(within(drawer).getByText(occurredAt)).toBeInTheDocument()
+    expect(within(drawer).getByRole('link', {name: 'change-23'})).toHaveAttribute('href', '/publish-tasks?changeId=change-23')
     expect(detailCalls()[0].searchParams.get('occurredAt')).toBe(occurredAt)
     fireEvent.click(within(drawer).getByRole('button', {name: 'Close'}))
     await waitFor(() => expect(open).toHaveFocus())
