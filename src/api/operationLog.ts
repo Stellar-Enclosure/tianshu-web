@@ -67,8 +67,8 @@ const textLimits = {actionCode: 96, actorId: 512, resourceType: 64, resourceId: 
   bizCode: 128, namespaceCode: 128, env: 32, appCode: 128} as const
 
 const invalid = () => new DdcApiError(400, 'TIANSHU_INVALID_REQUEST', 'TIANSHU_INVALID_REQUEST')
-const isInstant = (value: string) => INSTANT.test(value) && Number.isFinite(Date.parse(value))
-const isId = (value: string) => /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= MAX_ID
+const isInstant = (value: string) => typeof value === 'string' && INSTANT.test(value) && Number.isFinite(Date.parse(value))
+const isId = (value: string) => typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= MAX_ID
 const invalidResponse = () => new DdcApiError(502, 'TIANSHU_INVALID_RESPONSE', 'TIANSHU_INVALID_RESPONSE')
 
 export async function pageOperationLogs(query: OperationLogPageQuery = {}, options: RequestOptions = {}): Promise<OperationLogPage> {

@@ -101,6 +101,11 @@ describe('operation log read contract', () => {
     await expect(pageOperationLogs()).rejects.toMatchObject({status: 502})
   })
 
+  it('rejects numeric wire identities before they can lose bigint precision', async () => {
+    vi.mocked(fetch).mockResolvedValue(response({...page(), records: [{...row, eventId: 9007199254740992}]}))
+    await expect(pageOperationLogs()).rejects.toMatchObject({status: 502})
+  })
+
   it('rejects malformed exact locators before requesting a record', async () => {
     await expect(getOperationLogDetail('9223372036854775808', occurredAt)).rejects.toMatchObject({status: 400})
     await expect(getOperationLogDetail(eventId, '2026-11-23T01:02:03.1234567Z')).rejects.toMatchObject({status: 400})
