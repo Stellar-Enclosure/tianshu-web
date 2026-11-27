@@ -18,3 +18,4 @@ stellar-enclosure-archetypes/.generated/
 stellar-enclosure-archetypes/.generated.*/
 
 .generated/
+.ci/

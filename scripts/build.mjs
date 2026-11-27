@@ -1,3 +1,6 @@
+import {preparePermissionBuild} from './prepare-permission-build.mjs'
+
+await preparePermissionBuild()
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 

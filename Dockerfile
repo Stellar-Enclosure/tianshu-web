@@ -1,14 +1,7 @@
-FROM node:24-alpine
-
-ENV PORT=8080
-ENV TIANSHU_EDGE_BASE_URL=http://edge:18180
-
-WORKDIR /app
-COPY --chown=node:node dist /app/dist
-COPY --chown=node:node static-server.mjs /app/static-server.mjs
-RUN test -f /app/dist/permission-build.json
-
-USER node
+FROM harbor.k8s.internal.egon.top/stage11-platform/nginx-unprivileged@sha256:1e31c2253d7f0ff6f02ebc801a2c9d9b7dc5ecb8046816d59e25dc822e9cf0f7
+WORKDIR /srv/app
+COPY --chown=101:101 dist/ /srv/app/
+COPY --chown=101:101 nginx/default.conf /etc/nginx/conf.d/default.conf
+USER 101:101
 EXPOSE 8080
-
-ENTRYPOINT ["node", "/app/static-server.mjs"]
+CMD ["nginx", "-g", "daemon off;"]
