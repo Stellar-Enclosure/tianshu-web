@@ -1,3 +1,4 @@
+import {runtimeOAuthConfig} from '../runtimeConfig'
 import {ApiError, AuthRequestContext, createPublicOAuthClient, PublicOAuthError, relayPublicOAuthPopupCode,
   type PublicOAuthClientOptions, type PublicOAuthRegistration, type ResourceRequestAuthority} from '@stellar-enclosure/stellar-enclosure-web-shared'
 
@@ -131,7 +132,7 @@ export function createTianshuAuth(text: string | undefined, base: string,
   }
 }
 
-export const gatewayAuth = createTianshuAuth(import.meta.env.VITE_TIANSHU_OAUTH_CONFIG, import.meta.env.BASE_URL, window, {
+export const gatewayAuth = createTianshuAuth(runtimeOAuthConfig(import.meta.env.VITE_TIANSHU_OAUTH_CONFIG), import.meta.env.BASE_URL, window, {
   fetch: (...args) => globalThis.fetch(...args),
   replaceLocation: url => window.history.replaceState(window.history.state, '', url),
 })
