@@ -1,3 +1,4 @@
+import {runtimePermissionScope} from '../runtimeConfig'
 import {createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import type {PublicOAuthIdentity} from '@stellar-enclosure/stellar-enclosure-web-shared'
@@ -99,11 +100,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const captured = gatewayAuth.context.capture()
     const snapshot = await gatewayAuth.bootstrap<unknown>('/api/v1/authorization/effective-permissions', captured.signal)
     captured.assertCurrent()
+    const scope = runtimePermissionScope(import.meta.env.VITE_PERMISSION_NAMESPACE, import.meta.env.VITE_PERMISSION_ENVIRONMENT)
     if (!isPermissionSnapshot(snapshot) || snapshot.issuer !== identity.issuer || snapshot.subject !== identity.subject
       || snapshot.catalogScope.tenantId !== identity.tenantId || snapshot.catalogScope.businessCode !== 'xingyuan'
       || snapshot.catalogScope.applicationCode !== 'tianshu'
-      || snapshot.catalogScope.namespaceCode !== (import.meta.env.VITE_PERMISSION_NAMESPACE ?? '')
-      || snapshot.catalogScope.environment !== (import.meta.env.VITE_PERMISSION_ENVIRONMENT ?? '')
+      || snapshot.catalogScope.namespaceCode !== scope.namespace
+      || snapshot.catalogScope.environment !== scope.environment
       || Date.parse(snapshot.snapshotExpiresAt) <= Date.now()) throw new Error('AUTH_CATALOG_SCOPE_MISMATCH')
     if (!isCurrentDdcSession(generation)) return
     const binding = snapshotContext(snapshot, captured.epoch)

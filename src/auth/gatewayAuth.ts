@@ -4,13 +4,19 @@ import {ApiError, AuthRequestContext, createPublicOAuthClient, PublicOAuthError,
 
 export const LOGIN_CALLBACK = '/auth/oidc/callback/:registrationId'
 export const POPUP_CALLBACK = '/auth/oidc/popup/:registrationId'
+const PLATFORM_KEY = 'tianshu'
+
+interface TianshuRegistration extends PublicOAuthRegistration {
+  readonly embeddedPopupRedirectUri?: string
+}
 
 interface TianshuOAuthConfig {
   readonly webOrigin: string
+  readonly embeddedOrigin?: string
   readonly resource: string
   readonly apiBaseUrl: string
   readonly activeResource: string
-  readonly registrations: readonly PublicOAuthRegistration[]
+  readonly registrations: readonly TianshuRegistration[]
 }
 
 type PortalProps = {readonly embedded?: boolean; readonly resourceContext?: {readonly resource: string; readonly issuer: string; readonly tenantId: string}}
@@ -26,16 +32,23 @@ function readConfig(text: string | undefined, base: string): TianshuOAuthConfig 
   if (!text) return undefined
   try {
     const config = JSON.parse(text) as TianshuOAuthConfig
-    const {webOrigin, resource, apiBaseUrl, registrations, activeResource} = config
+    const {webOrigin, embeddedOrigin, resource, apiBaseUrl, registrations, activeResource} = config
     const origin = new URL(webOrigin)
     if (origin.origin !== webOrigin || origin.protocol !== 'https:' || !Array.isArray(registrations)
       || !registrations.some(registration => registration.id === activeResource)
       || new Set(registrations.map(registration => registration.tenantId)).size !== registrations.length) throw invalid()
+    if (embeddedOrigin !== undefined) {
+      const portalOrigin = new URL(embeddedOrigin)
+      if (portalOrigin.origin !== embeddedOrigin || portalOrigin.protocol !== 'https:') throw invalid()
+    }
     const path = (route: string, id: string) => webOrigin + base + route.slice(1).replace(':registrationId', encodeURIComponent(id))
+    const embeddedPopupPath = (id: string) => `${embeddedOrigin}/auth/oidc/child-popup/${PLATFORM_KEY}/${encodeURIComponent(id)}`
     for (const registration of registrations) {
       if (registration.resource !== resource || registration.apiBaseUrl !== apiBaseUrl
         || registration.redirectUri !== path(LOGIN_CALLBACK, registration.id)
-        || (registration.popupRedirectUri !== undefined && registration.popupRedirectUri !== path(POPUP_CALLBACK, registration.id))) throw invalid()
+        || (registration.popupRedirectUri !== undefined && registration.popupRedirectUri !== path(POPUP_CALLBACK, registration.id))
+        || (registration.embeddedPopupRedirectUri !== undefined
+          && (!embeddedOrigin || registration.embeddedPopupRedirectUri !== embeddedPopupPath(registration.id)))) throw invalid()
     }
     return config
   } catch { throw invalid() }
@@ -44,16 +57,27 @@ function readConfig(text: string | undefined, base: string): TianshuOAuthConfig 
 export function createTianshuAuth(text: string | undefined, base: string,
   browser: Runtime, options: Omit<PublicOAuthClientOptions, 'registrations' | 'activeResource'> = {}) {
   const config = readConfig(text, base)
+  const embedded = () => browser.__POWERED_BY_WUJIE__ === true || browser.$wujie?.props?.embedded === true
+  const useEmbeddedPortalPopup = Boolean(config?.embeddedOrigin && embedded() && browser.origin === config.embeddedOrigin)
+  const effectiveRegistrations = config?.registrations.map(registration => {
+    const {embeddedPopupRedirectUri, ...baseRegistration} = registration
+    if (useEmbeddedPortalPopup && embeddedPopupRedirectUri && config.embeddedOrigin) {
+      return {
+        ...baseRegistration,
+        redirectUri: `${config.embeddedOrigin}/auth/oidc/child-callback/${PLATFORM_KEY}/${encodeURIComponent(registration.id)}`,
+        popupRedirectUri: embeddedPopupRedirectUri,
+      }
+    }
+    return baseRegistration
+  })
   const context = new AuthRequestContext()
-  const client = config && createPublicOAuthClient({...options, registrations: config.registrations, activeResource: config.activeResource,
+  const client = config && effectiveRegistrations && createPublicOAuthClient({...options, registrations: effectiveRegistrations, activeResource: config.activeResource,
     browserWindow: options.browserWindow ?? browser})
   let selected = config?.activeResource
   let callback: {readonly url: string; readonly result: Promise<string | undefined>} | undefined
   for (const registration of config?.registrations ?? []) {
     client?.authority(registration.id).context.subscribe(() => context.invalidate())
   }
-
-  const embedded = () => browser.__POWERED_BY_WUJIE__ === true || browser.$wujie?.props?.embedded === true
   const selection = () => {
     if (!config) return undefined
     if (!embedded()) return browser.location.origin === config.webOrigin ? selected : undefined
@@ -97,7 +121,10 @@ export function createTianshuAuth(text: string | undefined, base: string,
       oauth.selectResource(id)
       if (embedded()) {
         // Wujie's location can describe the child URL while the native opener still has Portal's origin.
-        if (browser.origin !== config?.webOrigin) throw new PublicOAuthError('POPUP_UNAVAILABLE')
+        const reg = config?.registrations.find(entry => entry.id === id)
+        const allowedOrigin = browser.origin === config?.webOrigin
+          || (config?.embeddedOrigin !== undefined && browser.origin === config.embeddedOrigin && Boolean(reg?.embeddedPopupRedirectUri))
+        if (!allowedOrigin) throw new PublicOAuthError('POPUP_UNAVAILABLE')
         return oauth.authorizeInPopup(id, signal)
       }
       await oauth.login(returnTo)
