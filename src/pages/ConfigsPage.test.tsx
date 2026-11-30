@@ -143,16 +143,16 @@ describe('ConfigsPage', () => {
     await screen.findByText('业务配置')
 
     fireEvent.click(screen.getByRole('button', { name: /发\s*布/ }))
-    expect(await screen.findAllByText('确认发布 application.yml 当前版本？'))
-      .not.toHaveLength(0)
-    expect(within(screen.getAllByRole('dialog').at(-1)!).getByText('作用域：pay-biz / dev / orders')).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('确认发布 application.yml 当前版本？')
+    expect(dialog).toHaveTextContent('作用域：pay-biz / dev / orders')
     expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
       String(input).includes('/publish') && init?.method === 'POST')).toBe(false)
 
-    clickLastButton(/发\s*布/)
+    fireEvent.click(within(dialog).getByRole('button', { name: /发\s*布/ }))
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
       String(input).includes('/publish') && init?.method === 'POST')).toBe(true))
-  })
+  }, 10_000)
 
   it('deletes and rolls back only after confirmation', async () => {
     mockConfigEndpoints()

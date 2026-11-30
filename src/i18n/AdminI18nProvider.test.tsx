@@ -107,13 +107,13 @@ function installLocaleHost(preferredLocale?: string) {
   return {host, connections, disconnect}
 }
 
-function renderProvider({strict = false, capture}: {strict?: boolean; capture?: (translate: AdminTranslate) => void} = {}) {
+function renderProvider({strict = false, capture, pageCode}: {strict?: boolean; capture?: (translate: AdminTranslate) => void; pageCode?: string} = {}) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}, mutations: {retry: false}}})
   clients.push(client)
   let showLateEditor = false
   const tree = () => {
     const content = <QueryClientProvider client={client}>
-      <AdminI18nProvider>
+      <AdminI18nProvider pageCode={pageCode}>
         <PageLanguageBoundary pageCode="tianshu.bizs"><Probe capture={capture} /></PageLanguageBoundary>
         {showLateEditor && <PageLanguageBoundary pageCode="tianshu.apps"><LateEditor /></PageLanguageBoundary>}
       </AdminI18nProvider>
@@ -127,6 +127,7 @@ function renderProvider({strict = false, capture}: {strict?: boolean; capture?: 
 
 describe('AdminI18nProvider with the real page SDK', () => {
   beforeEach(() => {
+    sessionStorage.clear()
     localStorage.clear()
     localStorage.setItem('tianshu.admin.locale', 'zh-CN')
     establishSession('1001')
@@ -140,6 +141,7 @@ describe('AdminI18nProvider with the real page SDK', () => {
     cleanup()
     clients.splice(0).forEach((client) => client.clear())
     establishSession()
+    sessionStorage.clear()
     localStorage.clear()
     delete (window as Window & {$wujie?: unknown}).$wujie
     vi.restoreAllMocks()
@@ -303,26 +305,51 @@ describe('AdminI18nProvider with the real page SDK', () => {
 
     expect(await screen.findByTestId('page-title')).toHaveTextContent('登录')
     expect(screen.getByTestId('common-save')).toHaveTextContent('保存')
-    expect(api.getPublicI18nBundle).toHaveBeenCalledWith('zh-CN')
+    expect(api.getPublicI18nBundle).toHaveBeenCalledWith('zh-CN', expect.any(AbortSignal))
     expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
     expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
   })
 
-  it('waits for the authorized scope and renders common and page messages through the real SDK', async () => {
+  it('loads common and the permitted route in parallel without waiting for optional bootstrap metadata', async () => {
     const configuration = deferred<AdminI18nBootstrap>()
+    const common = deferred<DdcI18nBundle>()
+    const page = deferred<DdcI18nBundle>()
     api.getAdminI18nBootstrap.mockImplementation(() => configuration.promise)
-    renderProvider()
-    await waitFor(() => expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce())
-    expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
-    expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
+    api.getAdminI18nBundle.mockImplementation((pageCode: string) => pageCode === 'common' ? common.promise : page.promise)
+    renderProvider({pageCode: 'tianshu.bizs'})
 
-    await act(async () => { configuration.resolve(bootstrap()) })
+    await waitFor(() => {
+      expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce()
+      expect(api.getAdminI18nBundle).toHaveBeenCalledWith('common', 'zh-CN', expect.any(AbortSignal))
+      expect(api.getAdminI18nBundle).toHaveBeenCalledWith('tianshu.bizs', 'zh-CN', expect.any(AbortSignal))
+    })
+    expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
+    await act(async () => {
+      common.resolve(bundle('common', 'zh-CN'))
+      page.resolve(bundle('tianshu.bizs', 'zh-CN'))
+    })
     expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
     expect(screen.getByTestId('common-save')).toHaveTextContent('保存')
-    expect(screen.getByTestId('welcome')).toHaveTextContent('你好 Alice')
-    expect(api.getAdminI18nBundle).toHaveBeenCalledWith('common', 'zh-CN', expect.any(AbortSignal))
-    expect(api.getAdminI18nBundle).toHaveBeenCalledWith('tianshu.bizs', 'zh-CN', expect.any(AbortSignal))
+    expect(screen.getByTestId('admin-scope')).toHaveTextContent('null')
+    await act(async () => { configuration.resolve(bootstrap()) })
+    await waitFor(() => expect(screen.getByTestId('admin-scope')).toHaveTextContent(JSON.stringify(adminScope)))
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(2)
     expect(api.getPublicI18nBundle).not.toHaveBeenCalled()
+  })
+
+  it('reuses fresh language bundles on a round trip and reserves force refresh for explicit refresh', async () => {
+    renderProvider()
+    await screen.findByTestId('page-title')
+    fireEvent.change(screen.getByLabelText('Draft'), {target: {value: 'Cached language draft'}})
+    fireEvent.click(screen.getByRole('button', {name: 'English'}))
+    await waitFor(() => expect(screen.getByTestId('locale')).toHaveTextContent('en-US'))
+    const loaded = api.getAdminI18nBundle.mock.calls.length
+    fireEvent.click(screen.getByRole('button', {name: 'Chinese'}))
+    await waitFor(() => expect(screen.getByTestId('locale')).toHaveTextContent('zh-CN'))
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(loaded)
+    expect(screen.getByLabelText('Draft')).toHaveValue('Cached language draft')
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh bundles'}))
+    await waitFor(() => expect(api.getAdminI18nBundle.mock.calls.length).toBeGreaterThan(loaded))
   })
 
   it('finishes its initial page and common loads under StrictMode', async () => {
