@@ -279,24 +279,29 @@ describe('AdminI18nProvider with the real page SDK', () => {
     expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
   })
 
-  it('shows public recovery text when the admin catalog is unavailable and retries the protected bundle', async () => {
+  it('retries only failed common while the loaded page waits for it', async () => {
     const {host} = installLocaleHost()
     let unavailable = true
     api.getAdminI18nBundle.mockImplementation(async (pageCode: string, locale: string) => {
-      if (unavailable) throw new Error('TIANSHU_SCOPE_DISABLED')
+      if (unavailable && pageCode === 'common') throw new Error('TIANSHU_SCOPE_DISABLED')
       return bundle(pageCode, locale)
     })
-    renderProvider()
+    renderProvider({pageCode: 'tianshu.bizs'})
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('语言包加载失败'))
     expect(host.connect).not.toHaveBeenCalled()
+    expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
+    await waitFor(() => expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(2))
+    expect(api.getAdminI18nBundle.mock.calls.map(([pageCode]) => pageCode)).toEqual(expect.arrayContaining(['common', 'tianshu.bizs']))
     expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
     unavailable = false
     fireEvent.click(screen.getByRole('button', {name: 'Retry'}))
     expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await waitFor(() => expect(host.connect).toHaveBeenCalled())
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(3)
+    expect(api.getAdminI18nBundle).toHaveBeenLastCalledWith('common', 'zh-CN', expect.any(AbortSignal))
   })
 
   it('loads only the public package before authentication', async () => {
@@ -310,7 +315,7 @@ describe('AdminI18nProvider with the real page SDK', () => {
     expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
   })
 
-  it('loads common and the permitted route in parallel without waiting for optional bootstrap metadata', async () => {
+  it('loads common and the permitted route together before requesting the language directory', async () => {
     const configuration = deferred<AdminI18nBootstrap>()
     const common = deferred<DdcI18nBundle>()
     const page = deferred<DdcI18nBundle>()
@@ -319,15 +324,17 @@ describe('AdminI18nProvider with the real page SDK', () => {
     renderProvider({pageCode: 'tianshu.bizs'})
 
     await waitFor(() => {
-      expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce()
       expect(api.getAdminI18nBundle).toHaveBeenCalledWith('common', 'zh-CN', expect.any(AbortSignal))
       expect(api.getAdminI18nBundle).toHaveBeenCalledWith('tianshu.bizs', 'zh-CN', expect.any(AbortSignal))
     })
+    expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
     expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
-    await act(async () => {
-      common.resolve(bundle('common', 'zh-CN'))
-      page.resolve(bundle('tianshu.bizs', 'zh-CN'))
-    })
+    await act(async () => { common.resolve(bundle('common', 'zh-CN')) })
+
+    expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
+    await act(async () => { page.resolve(bundle('tianshu.bizs', 'zh-CN')) })
+    await waitFor(() => expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce())
     expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
     expect(screen.getByTestId('common-save')).toHaveTextContent('保存')
     expect(screen.getByTestId('admin-scope')).toHaveTextContent('null')
@@ -335,6 +342,70 @@ describe('AdminI18nProvider with the real page SDK', () => {
     await waitFor(() => expect(screen.getByTestId('admin-scope')).toHaveTextContent(JSON.stringify(adminScope)))
     expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(2)
     expect(api.getPublicI18nBundle).not.toHaveBeenCalled()
+  })
+
+  it('starts the language directory from cached common and page bundles without fetching either bundle again', async () => {
+    const first = renderProvider({pageCode: 'tianshu.bizs'})
+    await screen.findByTestId('page-title')
+    await waitFor(() => expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce())
+    first.unmount()
+    api.getAdminI18nBundle.mockClear()
+    api.getAdminI18nBootstrap.mockClear()
+    const directory = deferred<AdminI18nBootstrap>()
+    api.getAdminI18nBootstrap.mockImplementation(() => directory.promise)
+    renderProvider({pageCode: 'tianshu.bizs'})
+
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
+    await waitFor(() => expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce())
+    expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
+    expect(screen.getByTestId('admin-scope')).toHaveTextContent('null')
+    await act(async () => { directory.resolve(bootstrap()) })
+    await waitFor(() => expect(screen.getByTestId('admin-scope')).toHaveTextContent(JSON.stringify(adminScope)))
+  })
+
+  it('retries only the failed page bundle before starting the language directory', async () => {
+    const page = deferred<DdcI18nBundle>()
+    api.getAdminI18nBundle.mockImplementation((pageCode: string, locale: string) =>
+      pageCode === 'common' ? Promise.resolve(bundle(pageCode, locale)) : page.promise)
+    renderProvider({pageCode: 'tianshu.bizs'})
+    await waitFor(() => expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(2))
+    await act(async () => { page.reject(new Error('page unavailable')) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('语言包加载失败')
+    expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
+
+    api.getAdminI18nBundle.mockImplementation(async (pageCode: string, locale: string) => bundle(pageCode, locale))
+    fireEvent.click(screen.getByRole('button', {name: /重\s*试/}))
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
+    await waitFor(() => expect(api.getAdminI18nBootstrap).toHaveBeenCalledOnce())
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(3)
+    expect(api.getAdminI18nBundle).toHaveBeenLastCalledWith('tianshu.bizs', 'zh-CN', expect.any(AbortSignal))
+  })
+
+  it('keeps successful bundle refreshes and retries only the failed language directory', async () => {
+    const {host} = installLocaleHost()
+    api.getAdminI18nBootstrap.mockRejectedValue(new Error('directory unavailable'))
+    renderProvider({pageCode: 'tianshu.bizs'})
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
+    expect(await screen.findByRole('alert')).toHaveTextContent('语言包刷新失败')
+    expect(host.connect).not.toHaveBeenCalled()
+    const draft = screen.getByLabelText('Draft')
+    fireEvent.change(draft, {target: {value: 'Keep draft during refresh'}})
+
+    api.getAdminI18nBundle.mockImplementation(async (pageCode: string, locale: string) => bundle(pageCode, locale, '1001', '2'))
+    fireEvent.click(screen.getByRole('button', {name: 'Refresh bundles'}))
+    await waitFor(() => expect(screen.getByTestId('page-title')).toHaveTextContent('1001 企业文案 2'))
+    expect(screen.getByRole('alert')).toHaveTextContent('语言包刷新失败')
+    expect(api.getAdminI18nBootstrap).toHaveBeenCalledTimes(2)
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(4)
+    expect(screen.getByLabelText('Draft')).toBe(draft)
+    expect(draft).toHaveValue('Keep draft during refresh')
+
+    api.getAdminI18nBootstrap.mockResolvedValue(bootstrap())
+    fireEvent.click(screen.getByRole('button', {name: /重\s*试/}))
+    await waitFor(() => expect(host.connect).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(api.getAdminI18nBootstrap).toHaveBeenCalledTimes(3)
+    expect(api.getAdminI18nBundle).toHaveBeenCalledTimes(4)
   })
 
   it('reuses fresh language bundles on a round trip and reserves force refresh for explicit refresh', async () => {

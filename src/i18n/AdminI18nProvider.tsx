@@ -1,7 +1,7 @@
 import {createInstance} from 'i18next'
 import {gatewayAuth} from '../auth/gatewayAuth'
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {useQuery, useQueryClient} from '@tanstack/react-query'
+import {skipToken, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Alert, App as AntdApp, Button, ConfigProvider, Skeleton, Space, Spin} from 'antd'
 import {ReloadOutlined} from '@ant-design/icons'
 import {createPageI18nLoader, type PageI18nResult, type PageI18nLoader} from '@stellar-enclosure/stellar-enclosure-web-shared'
@@ -38,7 +38,7 @@ type MessagesContext = {
 }
 
 const Context = createContext<MessagesContext | null>(null)
-const bundleKey = (identity: string, pageCode: string, locale: string) => ['tianshu-ui', identity, pageCode, locale] as const
+const bundleKey = (identity: string, pageCode: string | undefined, locale: string) => ['tianshu-ui', identity, pageCode, locale] as const
 
 export function AdminI18nProvider({children, pageCode}: {children: ReactNode; pageCode?: string}) {
   const {tenantId, sessionGeneration, authorized, authorization} = useAuth()
@@ -74,13 +74,6 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
     }
   }, [authorization])
 
-  const bootstrapQuery = useQuery({
-    queryKey: ['tianshu-ui', identity, 'bootstrap'],
-    queryFn: ({signal}) => getAdminI18nBootstrap(signal),
-    enabled: authorized,
-    staleTime: 60_000,
-  })
-  const {data: bootstrap, refetch: refetchBootstrap, error: bootstrapError} = bootstrapQuery
   const load = useCallback(async (pageCode: string, language: string, refresh = false, signal?: AbortSignal): Promise<AdminMessages> => {
     if (authorized) {
       if (!authorization) throw new Error('AUTH_PERMISSION_VIEW_REQUIRED')
@@ -103,6 +96,18 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
     return {messages: bundle.messages, source: 'remote',
       t: (key, values) => current() ? publicI18n.t(key, {replace: values, nest: false}) : key}
   }, [authorized, authorization, loader, current])
+  const common = useBundleMessages(identity, authorized ? 'common' : 'tianshu.auth', locale, load)
+  const routePage = authorized ? pageCode : undefined
+  const route = useBundleMessages(identity, routePage, locale, load)
+  const directoryEnabled = authorized && !common.loading && (routePage === undefined || !route.loading)
+  // Let the critical bundles load together. Start the optional directory after
+  // they are ready so it doesn't compete with the first protected render.
+  const {data: bootstrap, refetch: refetchBootstrap, error: bootstrapError} = useQuery({
+    queryKey: ['tianshu-ui', identity, 'bootstrap'],
+    queryFn: ({signal}) => getAdminI18nBootstrap(signal),
+    enabled: directoryEnabled,
+    staleTime: 60_000,
+  })
   const register = useCallback((pageCode: string) => {
     registrations.set(pageCode, (registrations.get(pageCode) ?? 0) + 1)
     return () => {
@@ -111,6 +116,7 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
       else registrations.set(pageCode, count)
     }
   }, [registrations])
+  useEffect(() => routePage === undefined ? undefined : register(routePage), [register, routePage])
   const reload = useCallback(async (language: string, force: boolean, commit?: () => void) => {
     const results = new Map<string, AdminMessages>()
     // Navigation can register another editor while a slow language switch is in
@@ -154,14 +160,13 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   const refresh = useCallback(async () => {
     setFailure(false)
     try {
-      await Promise.all([authorized ? refetchBootstrap({throwOnError: true}) : Promise.resolve(), reload(locale, true)])
+      await Promise.all([directoryEnabled ? refetchBootstrap() : Promise.resolve(), reload(locale, true)])
     } catch { if (current()) setFailure(true) }
-  }, [authorized, refetchBootstrap, reload, locale, current])
+  }, [directoryEnabled, refetchBootstrap, reload, locale, current])
   const value = useMemo(() => ({identity, authorized, locale, bootstrap, changing, changeLocale, refresh, load, register}),
     [identity, authorized, locale, bootstrap, changing, changeLocale, refresh, load, register])
   return <Context.Provider value={value}>
-    {authorized && pageCode && <PageMessagesPreload pageCode={pageCode} />}
-    <LanguageGate bootstrapError={bootstrapError} retryBootstrap={() => void refetchBootstrap()} failure={failure}>
+    <LanguageGate common={common} bootstrapError={bootstrapError} retryBootstrap={() => void refetchBootstrap()} failure={failure}>
       {children}
     </LanguageGate>
   </Context.Provider>
@@ -178,52 +183,47 @@ export function usePageMessages(pageCode: string) {
   const {register} = context
   const code = context.authorized ? pageCode : 'tianshu.auth'
   useEffect(() => register(code), [register, code])
+  return useBundleMessages(context.identity, code, context.locale, context.load)
+}
+
+function useBundleMessages(identity: string, code: string | undefined, locale: string, load: MessagesContext['load']) {
   const query = useQuery({
-    queryKey: bundleKey(context.identity, code, context.locale),
-    queryFn: ({signal}) => {
+    queryKey: bundleKey(identity, code, locale),
+    queryFn: code === undefined ? skipToken : ({signal}) => {
       signal.throwIfAborted()
-      return context.load(code, context.locale, false, signal)
+      return load(code, locale, false, signal)
     },
-    // Authorization already carries the verified catalog scope. The language
-    // directory is optional metadata and must not serialize common/page loads.
-    enabled: true,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
   })
   const t = useCallback<AdminTranslate>((key, values) => query.data?.t(key, values) ?? key, [query.data])
-  return {t, locale: context.locale, loading: !query.data, error: query.error,
+  return {t, locale, loading: !query.data, error: query.error,
     refresh: () => query.refetch(), messages: query.data?.messages}
 }
 
-function PageMessagesPreload({pageCode}: {pageCode: string}) {
-  usePageMessages(pageCode)
-  return null
-}
-
-function LanguageGate({children, bootstrapError, retryBootstrap, failure}: {
-  children: ReactNode; bootstrapError: unknown; retryBootstrap: () => void; failure: boolean
+function LanguageGate({children, common, bootstrapError, retryBootstrap, failure}: {
+  children: ReactNode; common: ReturnType<typeof useBundleMessages>; bootstrapError: unknown; retryBootstrap: () => void; failure: boolean
 }) {
   const {authorized, refresh: refreshInterface} = useAdminI18n()
-  const {t, loading, error, refresh, locale, messages} = usePageMessages(authorized ? 'common' : 'tianshu.auth')
+  const {t, loading, error, refresh, locale, messages} = common
   // Recovery copy is public and remains reachable when the authenticated catalog
   // cannot load. It never substitutes public messages for enterprise page bundles.
   const recovery = useQuery({
     queryKey: ['tianshu-ui', 'public-recovery', locale],
     queryFn: ({signal}) => getPublicI18nBundle(locale, signal),
-    enabled: authorized && loading && !!(error || bootstrapError),
+    enabled: authorized && loading && !!error,
     staleTime: 60_000,
     retry: false,
   })
   if (loading) return <Space orientation="vertical" style={{padding: 32}}>
-    {error || bootstrapError ? <Alert type="error" showIcon title={recovery.data?.messages['i18n.loadFailed']}
-      action={<Button icon={<ReloadOutlined />} aria-label="Retry"
-        onClick={() => { if (bootstrapError) retryBootstrap(); else void refresh() }}>
+    {error ? <Alert type="error" showIcon title={recovery.data?.messages['i18n.loadFailed']}
+      action={<Button icon={<ReloadOutlined />} aria-label="Retry" onClick={() => void refresh()}>
         {recovery.data?.messages['common.retry']}
       </Button>} /> : <Skeleton active title={{width: '35%'}} paragraph={{rows: 5}} />}
   </Space>
   return <ConfigProvider locale={adminAntdLocale(locale, t, messages ?? {})}>
     {!!(failure || bootstrapError) && <Alert type="warning" showIcon title={t('i18n.refreshFailed')}
-      action={<Button onClick={() => void refreshInterface()}>{t('common.retry')}</Button>} />}
+      action={<Button onClick={bootstrapError ? retryBootstrap : () => void refreshInterface()}>{t('common.retry')}</Button>} />}
     <AntdApp><PortalLocaleSync />{children}</AntdApp>
   </ConfigProvider>
 }
