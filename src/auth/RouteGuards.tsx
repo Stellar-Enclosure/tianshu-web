@@ -6,8 +6,11 @@ import {usePageMessages} from '../i18n/AdminI18nProvider'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const {t} = usePageMessages('common')
-    const {authorized, loading} = useAuth()
-  if (loading) return <Spin fullscreen description={t('auth.checking')} />
-    if (!authorized) return <LoginPage/>
+  const {authorized, loading} = useAuth()
+  if (loading) return <div className="tianshu-content-loading" role="status" aria-live="polite">
+    <Spin />
+    <span>{t('auth.checking')}</span>
+  </div>
+  if (!authorized) return <LoginPage/>
   return <>{children}</>
 }

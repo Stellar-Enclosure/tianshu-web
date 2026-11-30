@@ -9,18 +9,18 @@ import {useAuth} from '../auth/AuthContext'
 import {getDdcRequestContext} from '../api/client'
 import {getAdminI18nBootstrap, getAdminI18nBundle, getPublicI18nBundle, type AdminI18nBootstrap} from '../api/adminI18n'
 import {adminAntdLocale} from './antdLocale'
+import {getPortalLocaleHost} from './portalLocale'
 
 export type AdminTranslate = (key: string, values?: Readonly<Record<string, string | number>>) => string
 
 const preferenceKey = 'tianshu.admin.locale'
 const initialLocale = (): string => {
   let stored: string | null = null
-  try { stored = localStorage.getItem(preferenceKey) } catch { /* Language preference is optional. */ }
-  try {
-    const requested = Intl.getCanonicalLocales(stored ?? navigator.language)[0]
-    if (stored && requested) return requested === 'en' ? 'en-US' : requested === 'zh' ? 'zh-CN' : requested
-    return requested?.startsWith('en') ? 'en-US' : 'zh-CN'
-  } catch { return 'zh-CN' }
+  try { stored = getPortalLocaleHost()?.getPreferredLocale() ?? localStorage.getItem(preferenceKey) } catch { /* Language preference is optional. */ }
+  // Preserve server locale IDs: JDK 25 and browser ICU canonicalize aliases and
+  // variants differently. The bundle loader validates the JDK contract itself.
+  if (stored && stored.length <= 64 && /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(stored)) return stored
+  return navigator.language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
 }
 
 type AdminMessages = Pick<PageI18nResult, 't' | 'messages' | 'source'>
@@ -31,7 +31,7 @@ type MessagesContext = {
   locale: string
   bootstrap?: AdminI18nBootstrap
   changing: boolean
-  changeLocale: (locale: string) => Promise<void>
+  changeLocale: (locale: string) => Promise<boolean>
   refresh: () => Promise<void>
   load: (pageCode: string, locale: string, refresh?: boolean) => Promise<AdminMessages>
   register: (pageCode: string) => () => void
@@ -57,6 +57,7 @@ function SessionMessages({identity, authorized, children}: {identity: string; au
   const [registrations] = useState(() => new Map<string, number>())
   const [session] = useState(getDdcRequestContext)
   const loader = useRef<PageI18nLoader | null>(null)
+  const localeChangePending = useRef(false)
   const current = useCallback(() => {
     const context = getDdcRequestContext()
     return context.sessionGeneration === session.sessionGeneration && context.tenantId === session.tenantId
@@ -100,28 +101,46 @@ function SessionMessages({identity, authorized, children}: {identity: string; au
       else registrations.set(pageCode, count)
     }
   }, [registrations])
-  const reload = useCallback(async (language: string, force: boolean) => {
-    const pageCodes = authorized ? [...new Set(['common', ...registrations.keys()])] : ['tianshu.auth']
-    const results = await Promise.all(pageCodes.map(async (pageCode) => ({pageCode, result: await load(pageCode, language, force)})))
+  const reload = useCallback(async (language: string, force: boolean, commit?: () => void) => {
+    const results = new Map<string, AdminMessages>()
+    // Navigation can register another editor while a slow language switch is in
+    // flight. Warm its bundle before changing locale so its boundary stays mounted.
+    while (true) {
+      const pageCodes = authorized ? [...new Set(['common', ...registrations.keys()])] : ['tianshu.auth']
+      const missing = pageCodes.filter((pageCode) => !results.has(pageCode))
+      if (!missing.length) break
+      const loaded = await Promise.all(missing.map(async (pageCode) => ({pageCode, result: await load(pageCode, language, force)})))
+      if (!current()) return false
+      // The SDK may retain a prior successful bundle after a failed refresh.
+      if (loaded.some(({result}) => result.source === 'stale' || result.source === 'fallback')) throw new Error('TIANSHU_UI_I18N_REFRESH_FAILED')
+      loaded.forEach(({pageCode, result}) => results.set(pageCode, result))
+    }
     if (!current()) return false
-    // The SDK may retain a prior successful bundle after a failed refresh. Keep the visible language unchanged.
-    if (results.some(({result}) => result.source === 'stale' || result.source === 'fallback')) throw new Error('TIANSHU_UI_I18N_REFRESH_FAILED')
-    for (const {pageCode, result} of results) queryClient.setQueryData(bundleKey(identity, pageCode, language), result)
+    for (const [pageCode, result] of results) queryClient.setQueryData(bundleKey(identity, pageCode, language), result)
+    commit?.()
     return true
   }, [authorized, registrations, load, current, queryClient, identity])
   const changeLocale = useCallback(async (next: string) => {
-    if (changing || next === locale) return
+    if (localeChangePending.current || !current()) return false
+    if (next === locale) return true
+    localeChangePending.current = true
     setChanging(true)
     setFailure(false)
     try {
-      if (await reload(next, true)) {
+      if (await reload(next, true, () => {
         setLocale(next)
         try { localStorage.setItem(preferenceKey, next) } catch { /* Translation content is never persisted. */ }
+      })) {
+        return true
       }
     } catch {
       if (current()) setFailure(true)
-    } finally { if (current()) setChanging(false) }
-  }, [changing, locale, reload, current])
+    } finally {
+      localeChangePending.current = false
+      if (current()) setChanging(false)
+    }
+    return false
+  }, [locale, reload, current])
   const refresh = useCallback(async () => {
     setFailure(false)
     try {
@@ -169,15 +188,37 @@ function LanguageGate({children, bootstrapError, retryBootstrap, failure}: {
 }) {
   const {authorized, refresh: refreshInterface} = useAdminI18n()
   const {t, loading, error, refresh, locale, messages} = usePageMessages(authorized ? 'common' : 'tianshu.auth')
-  if (loading) return <Space direction="vertical" style={{padding: 32}}>
-    {error || bootstrapError ? <Button icon={<ReloadOutlined />} aria-label="Retry"
-      onClick={() => { if (bootstrapError) retryBootstrap(); else void refresh() }} /> : <Spin />}
+  // Recovery copy is public and remains reachable when the authenticated catalog
+  // cannot load. It never substitutes public messages for enterprise page bundles.
+  const recovery = useQuery({
+    queryKey: ['tianshu-ui', 'public-recovery', locale],
+    queryFn: ({signal}) => getPublicI18nBundle(locale, signal),
+    enabled: authorized && loading && !!(error || bootstrapError),
+    staleTime: 60_000,
+    retry: false,
+  })
+  if (loading) return <Space orientation="vertical" style={{padding: 32}}>
+    {error || bootstrapError ? <Alert type="error" showIcon title={recovery.data?.messages['i18n.loadFailed']}
+      action={<Button icon={<ReloadOutlined />} aria-label="Retry"
+        onClick={() => { if (bootstrapError) retryBootstrap(); else void refresh() }}>
+        {recovery.data?.messages['common.retry']}
+      </Button>} /> : <Spin />}
   </Space>
   return <ConfigProvider locale={adminAntdLocale(locale, t, messages ?? {})}>
     {failure && <Alert type="warning" showIcon title={t('i18n.refreshFailed')}
       action={<Button onClick={() => void refreshInterface()}>{t('common.retry')}</Button>} />}
-    <AntdApp>{children}</AntdApp>
+    <AntdApp><PortalLocaleSync />{children}</AntdApp>
   </ConfigProvider>
+}
+
+function PortalLocaleSync() {
+  const {authorized, locale, bootstrap, changeLocale} = useAdminI18n()
+  const host = getPortalLocaleHost()
+  useEffect(() => {
+    if (!host || !authorized || !bootstrap) return
+    return host.connect({locale, locales: bootstrap.locales, changeLocale})
+  }, [host, authorized, locale, bootstrap, changeLocale])
+  return null
 }
 
 export function PageLanguageBoundary({pageCode, children}: {pageCode: string; children: ReactNode}) {

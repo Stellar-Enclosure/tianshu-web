@@ -477,7 +477,10 @@ function AiResourceEditorInner({ id, sessionScope }: { id: string; sessionScope:
   }, [clearLeaveGuard, deleteInFlight, embedded, entityTabKey, isDirty, pendingVersionOperation, saveInFlight, setLeaveGuard])
 
   if (resourceQuery.isPending && !resourceQuery.data) {
-    return <Spin fullscreen description={t('editor.loading')} />
+    return <div className="tianshu-content-loading" role="status" aria-live="polite">
+      <Spin />
+      <span>{t('editor.loading')}</span>
+    </div>
   }
   if (resourceQuery.isError && (!resourceQuery.data || !baseline || !buffer)) {
     return <Alert type="error" showIcon title={t('editor.readFailed')} description={failureText(resourceQuery.error, t)} />

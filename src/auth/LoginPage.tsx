@@ -22,9 +22,8 @@ export default function LoginPage() {
       || auth.error instanceof ApiError && auth.error.status === 403
     const expired = !auth.error || auth.error instanceof PublicOAuthError && auth.error.code === 'AUTHORIZATION_REQUIRED'
     return <Result status={denied ? '403' : 'warning'}
-      title={denied ? '当前身份无权访问' : expired ? '当前登录已失效' : '暂时无法打开应用'}
-      subTitle={expired ? '请返回门户重新登录。' : undefined}
-      extra={!denied && !expired && <Button onClick={() => void auth.login(pathname)}>重试</Button>} />
+      title={t(denied ? 'error.forbidden' : expired ? 'error.unauthorized' : 'error.server')}
+      extra={!denied && !expired && <Button onClick={() => void auth.login(pathname)}>{t('common.retry')}</Button>} />
   }
   return (
     <div style={{ maxWidth: 480, margin: '96px auto', padding: '0 16px' }}>

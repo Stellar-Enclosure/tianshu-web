@@ -8,6 +8,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {beginDdcSession, getDdcRequestContext, setDdcExpectedTenantId} from '../api/client'
 import type {AdminI18nBootstrap} from '../api/adminI18n'
 import type {DdcI18nBundle} from '../api/i18n'
+import type {TianshuLocaleHost} from './portalLocale'
 import {
   AdminI18nProvider, PageLanguageBoundary, useAdminI18n, usePageMessages, type AdminTranslate,
 } from './AdminI18nProvider'
@@ -87,20 +88,41 @@ function Probe({capture}: {capture?: (translate: AdminTranslate) => void}) {
   </>
 }
 
+function LateEditor() {
+  const [draft, setDraft] = useState('')
+  return <input aria-label="Late editor draft" value={draft} onChange={(event) => setDraft(event.target.value)} />
+}
+
 const clients: QueryClient[] = []
+function installLocaleHost(preferredLocale?: string) {
+  const connections: Parameters<TianshuLocaleHost['connect']>[0][] = []
+  const disconnect = vi.fn()
+  const host: TianshuLocaleHost = {
+    getPreferredLocale: () => preferredLocale,
+    connect: vi.fn((connection) => { connections.push(connection); return disconnect }),
+  }
+  ;(window as Window & {$wujie?: {props: {tianshuLocaleHost: TianshuLocaleHost}}}).$wujie = {
+    props: {tianshuLocaleHost: host},
+  }
+  return {host, connections, disconnect}
+}
+
 function renderProvider({strict = false, capture}: {strict?: boolean; capture?: (translate: AdminTranslate) => void} = {}) {
   const client = new QueryClient({defaultOptions: {queries: {retry: false}, mutations: {retry: false}}})
   clients.push(client)
+  let showLateEditor = false
   const tree = () => {
     const content = <QueryClientProvider client={client}>
       <AdminI18nProvider>
         <PageLanguageBoundary pageCode="tianshu.bizs"><Probe capture={capture} /></PageLanguageBoundary>
+        {showLateEditor && <PageLanguageBoundary pageCode="tianshu.apps"><LateEditor /></PageLanguageBoundary>}
       </AdminI18nProvider>
     </QueryClientProvider>
     return strict ? <StrictMode>{content}</StrictMode> : content
   }
   const view = render(tree())
-  return {...view, client, rerenderSession: () => view.rerender(tree())}
+  return {...view, client, rerenderSession: () => view.rerender(tree()),
+    openLateEditor: () => { showLateEditor = true; view.rerender(tree()) }}
 }
 
 describe('AdminI18nProvider with the real page SDK', () => {
@@ -119,6 +141,7 @@ describe('AdminI18nProvider with the real page SDK', () => {
     clients.splice(0).forEach((client) => client.clear())
     establishSession()
     localStorage.clear()
+    delete (window as Window & {$wujie?: unknown}).$wujie
     vi.restoreAllMocks()
   })
 
@@ -128,6 +151,118 @@ describe('AdminI18nProvider with the real page SDK', () => {
     renderProvider()
     expect(await screen.findByTestId('locale')).toHaveTextContent('en-US')
     expect(screen.getByTestId('common-save')).toHaveTextContent('Save')
+  })
+
+  it('loads the Portal preference on mount and exposes the server-supported languages', async () => {
+    const {host, connections, disconnect} = installLocaleHost('en-US')
+    const view = renderProvider()
+
+    expect(await screen.findByTestId('locale')).toHaveTextContent('en-US')
+    expect(screen.getByTestId('common-save')).toHaveTextContent('Save')
+    await waitFor(() => expect(host.connect).toHaveBeenCalled())
+    expect(connections.at(-1)).toMatchObject({locale: 'en-US', locales: ['zh-CN', 'en-US']})
+    expect(api.getAdminI18nBundle).toHaveBeenCalledWith('common', 'en-US', expect.any(AbortSignal))
+    view.unmount()
+    expect(disconnect).toHaveBeenCalled()
+  })
+
+  it.each(['sh', 'eng', 'tl', 'en-US-POSIX'])('preserves the server locale ID %s from the Portal preference', async (locale) => {
+    const {connections} = installLocaleHost(locale)
+    api.getAdminI18nBootstrap.mockImplementation(async () => ({...bootstrap(), locales: ['zh-CN', locale]}))
+    renderProvider()
+    expect(await screen.findByTestId('locale')).toHaveTextContent(locale)
+    await waitFor(() => expect(connections.at(-1)?.locale).toBe(locale))
+    expect(api.getAdminI18nBundle).toHaveBeenCalledWith('common', locale, expect.any(AbortSignal))
+  })
+
+  it('accepts a Portal language switch after all visible bundles load without losing edits', async () => {
+    const {connections} = installLocaleHost()
+    renderProvider()
+    await screen.findByTestId('page-title')
+    await waitFor(() => expect(connections).toHaveLength(1))
+    fireEvent.change(screen.getByLabelText('Draft'), {target: {value: 'Unsaved configuration'}})
+    const changeLocale = connections[0].changeLocale
+    let applied: boolean | undefined
+    await act(async () => { applied = await changeLocale('en-US') })
+
+    expect(applied).toBe(true)
+    expect(screen.getByTestId('locale')).toHaveTextContent('en-US')
+    expect(screen.getByLabelText('Draft')).toHaveValue('Unsaved configuration')
+    expect(connections.at(-1)?.locale).toBe('en-US')
+    expect(localStorage.getItem('tianshu.admin.locale')).toBe('en-US')
+  })
+
+  it('reports a failed Portal switch and keeps the current language and input', async () => {
+    const {connections} = installLocaleHost()
+    renderProvider()
+    await screen.findByTestId('page-title')
+    await waitFor(() => expect(connections).toHaveLength(1))
+    fireEvent.change(screen.getByLabelText('Draft'), {target: {value: 'Keep this edit'}})
+    api.getAdminI18nBundle.mockImplementation(async () => { throw new Error('offline') })
+    let applied: boolean | undefined
+    await act(async () => { applied = await connections[0].changeLocale('en-US') })
+
+    expect(applied).toBe(false)
+    expect(screen.getByTestId('locale')).toHaveTextContent('zh-CN')
+    expect(screen.getByLabelText('Draft')).toHaveValue('Keep this edit')
+    expect(localStorage.getItem('tianshu.admin.locale')).toBe('zh-CN')
+  })
+
+  it('warms pages opened during a slow Portal language switch before committing the new locale', async () => {
+    const {connections} = installLocaleHost()
+    const pendingCommon = deferred<DdcI18nBundle>()
+    const pendingApps = deferred<DdcI18nBundle>()
+    api.getAdminI18nBundle.mockImplementation((pageCode: string, locale: string) => {
+      if (locale === 'en-US' && pageCode === 'common') return pendingCommon.promise
+      if (locale === 'en-US' && pageCode === 'tianshu.apps') return pendingApps.promise
+      return Promise.resolve(bundle(pageCode, locale))
+    })
+    const view = renderProvider()
+    await screen.findByTestId('page-title')
+    await waitFor(() => expect(connections).toHaveLength(1))
+    let switching!: Promise<boolean>
+    act(() => { switching = connections[0].changeLocale('en-US') })
+    view.openLateEditor()
+    const editor = await screen.findByRole('textbox', {name: 'Late editor draft'})
+    fireEvent.change(editor, {target: {value: 'Edit made while switching'}})
+
+    await act(async () => { pendingCommon.resolve(bundle('common', 'en-US')) })
+    await waitFor(() => expect(api.getAdminI18nBundle).toHaveBeenCalledWith('tianshu.apps', 'en-US', expect.any(AbortSignal)))
+    expect(screen.getByTestId('locale')).toHaveTextContent('zh-CN')
+    expect(screen.getByLabelText('Late editor draft')).toBe(editor)
+    await act(async () => { pendingApps.resolve(bundle('tianshu.apps', 'en-US')); await switching })
+    expect(screen.getByTestId('locale')).toHaveTextContent('en-US')
+    expect(screen.getByLabelText('Late editor draft')).toBe(editor)
+    expect(editor).toHaveValue('Edit made while switching')
+  })
+
+  it('does not expose an authenticated language bridge before sign-in', async () => {
+    establishSession()
+    const {host} = installLocaleHost()
+    renderProvider()
+    await screen.findByTestId('page-title')
+    expect(host.connect).not.toHaveBeenCalled()
+    expect(api.getAdminI18nBundle).not.toHaveBeenCalled()
+  })
+
+  it('shows public recovery text when the admin catalog is unavailable and retries the protected bundle', async () => {
+    const {host} = installLocaleHost()
+    let unavailable = true
+    api.getAdminI18nBundle.mockImplementation(async (pageCode: string, locale: string) => {
+      if (unavailable) throw new Error('TIANSHU_SCOPE_DISABLED')
+      return bundle(pageCode, locale)
+    })
+    renderProvider()
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('语言包加载失败'))
+    expect(host.connect).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('page-title')).not.toBeInTheDocument()
+    unavailable = false
+    fireEvent.click(screen.getByRole('button', {name: 'Retry'}))
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(host.connect).toHaveBeenCalled())
   })
 
   it('loads only the public package before authentication', async () => {

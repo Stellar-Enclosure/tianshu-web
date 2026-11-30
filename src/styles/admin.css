@@ -1,3 +1,13 @@
+.tianshu-content-loading {
+  display: flex;
+  flex: 1;
+  min-height: 240px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+}
+
 .tianshu-admin-table-card .ant-card-body {
   min-width: 0;
   overflow-x: auto;
