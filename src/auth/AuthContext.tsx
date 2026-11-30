@@ -120,7 +120,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
     setLoading(false)
   }, [beginSession])
 
-  const refreshAfterTenantMismatch = useCallback(() => {
+  const refreshAuthorization = useCallback(() => {
     const generation = beginSession()
     setError(undefined)
     setLoading(true)
@@ -167,12 +167,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   useEffect(() => {
     setDdcUnauthorizedHandler(clearAuthorization)
-    setDdcTenantMismatchHandler(refreshAfterTenantMismatch)
+    setDdcTenantMismatchHandler(refreshAuthorization)
     return () => {
       setDdcUnauthorizedHandler(() => {})
       setDdcTenantMismatchHandler(() => {})
     }
-  }, [clearAuthorization, refreshAfterTenantMismatch])
+  }, [clearAuthorization, refreshAuthorization])
 
   useEffect(() => {
     let active = true
@@ -201,16 +201,17 @@ export function AuthProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     if (!authorization) return
     const remaining = Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now()
-    const deadline = setTimeout(clearAuthorization, Math.max(1, Math.min(remaining, 2_147_483_647)))
+    const embedded = gatewayAuth.isEmbedded()
+    const deadline = setTimeout(embedded ? refreshAuthorization : clearAuthorization, Math.max(1, Math.min(remaining, 2_147_483_647)))
     const controller = new AbortController()
-    const renewal = gatewayAuth.isEmbedded() && remaining > 5_000
+    const renewal = embedded && remaining > 5_000
       ? setTimeout(() => void loadBootstrap(sessionGeneration, undefined, controller.signal).catch(() => undefined), Math.max(5_000, remaining - 20_000))
       : undefined
     const unsubscribe = gatewayAuth.context.subscribe(() => {
       if (getDdcRequestContext().tenantId && authorization.binding.requestEpoch !== gatewayAuth.context.epoch) clearAuthorization()
     })
     return () => { clearTimeout(deadline); clearTimeout(renewal); controller.abort(); unsubscribe() }
-  }, [authorization, clearAuthorization, loadBootstrap, sessionGeneration])
+  }, [authorization, clearAuthorization, loadBootstrap, refreshAuthorization, sessionGeneration])
 
   const value = useMemo(
     () => ({authorization, identity, tenantId, sessionGeneration, authorized, loading, error,

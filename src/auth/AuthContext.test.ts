@@ -313,6 +313,38 @@ const config = JSON.stringify({webOrigin, activeResource: tenant.id, resource, a
   registrations: [tenant, otherTenant]})
 const encodeJwtPart = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
 
+it('cancels the obsolete DDC view without cancelling its shared Portal authorization', async () => {
+  const portalOrigin = 'https://portal.example.invalid'
+  const browser = {origin: portalOrigin, location: {origin: portalOrigin}, __POWERED_BY_WUJIE__: true,
+    $wujie: {props: {resourceContext: {issuer: tenant.issuer, tenantId: tenant.tenantId, subject: 'verified-user', resource}}}}
+  const portal = {location: browser.location, document, addEventListener: window.addEventListener.bind(window),
+    removeEventListener: window.removeEventListener.bind(window)}
+  const auth = createTianshuAuth(JSON.stringify({...JSON.parse(config), embeddedOrigin: portalOrigin,
+    registrations: [{...tenant, embeddedPopupRedirectUri: `${portalOrigin}/auth/oidc/child-popup/tianshu/${tenant.id}`}]}),
+    base, browser as unknown as Window, {crypto: webcrypto as unknown as Crypto})
+  const resetDdcContext = vi.spyOn(gatewayAuth.context, 'invalidate').mockImplementation(() => auth.context.invalidate())
+  vi.stubGlobal('window', {...portal, parent: portal})
+  try {
+    const oldView = auth.context.capture()
+    const cancelledView = expect(auth.identity(oldView.signal)).rejects.toMatchObject({name: 'AbortError'})
+    await waitFor(() => expect(document.querySelectorAll('iframe')).toHaveLength(1))
+    const frame = document.querySelector('iframe')
+    apiClient.beginDdcSession()
+    const cancelledSession = expect(auth.identity()).rejects.toMatchObject({name: 'AbortError'})
+    await cancelledView
+    const retainedFrame = document.querySelector('iframe')
+    auth.invalidate()
+    await cancelledSession
+    expect(resetDdcContext).toHaveBeenCalledOnce()
+    expect(retainedFrame).toBe(frame)
+    expect(document.querySelector('iframe')).toBeNull()
+  } finally {
+    auth.invalidate()
+    resetDdcContext.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
 it('uses the installed SDK for PKCE, signed Resource authorization and direct permission bootstrap', async () => {
   sessionStorage.clear()
   const fetcher = vi.fn<typeof fetch>()
