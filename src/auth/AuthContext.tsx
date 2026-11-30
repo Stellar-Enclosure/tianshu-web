@@ -94,10 +94,10 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return generation
   }, [queryClient])
 
-  const loadBootstrap = useCallback(async (generation: number, verified?: PublicOAuthIdentity): Promise<void> => {
-    const identity = verified ?? await gatewayAuth.identity()
+  const loadBootstrap = useCallback(async (generation: number, verified?: PublicOAuthIdentity, signal?: AbortSignal): Promise<void> => {
+    const identity = verified ?? await gatewayAuth.identity(signal)
     if (!identity || !isCurrentDdcSession(generation)) return
-    const captured = gatewayAuth.context.capture()
+    const captured = gatewayAuth.context.capture(signal)
     const snapshot = await gatewayAuth.bootstrap<unknown>('/api/v1/authorization/effective-permissions', captured.signal)
     captured.assertCurrent()
     const scope = runtimePermissionScope(import.meta.env.VITE_PERMISSION_NAMESPACE, import.meta.env.VITE_PERMISSION_ENVIRONMENT)
@@ -176,13 +176,14 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   useEffect(() => {
     let active = true
+    const controller = new AbortController()
     queueMicrotask(() => {
       if (!active) return
       const generation = beginSession()
       setLoading(true)
-      void loadBootstrap(generation)
-        .catch(() => {
-          if (active && isCurrentDdcSession(generation)) setError(new AdminMessageError('auth.loginFailed'))
+      void loadBootstrap(generation, undefined, controller.signal)
+        .catch(failure => {
+          if (active && isCurrentDdcSession(generation)) setError(failure instanceof Error ? failure : new AdminMessageError('auth.loginFailed'))
         })
         .finally(() => {
           if (active && isCurrentDdcSession(generation)) setLoading(false)
@@ -190,6 +191,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
     })
     return () => {
       active = false
+      controller.abort()
       pendingLogin.current?.abort()
       beginDdcSession()
       void cancelAndClearDdcQueryClient(queryClient)
@@ -198,12 +200,17 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   useEffect(() => {
     if (!authorization) return
-    const deadline = setTimeout(clearAuthorization, Math.max(1, Math.min(Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now(), 2_147_483_647)))
+    const remaining = Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now()
+    const deadline = setTimeout(clearAuthorization, Math.max(1, Math.min(remaining, 2_147_483_647)))
+    const controller = new AbortController()
+    const renewal = gatewayAuth.isEmbedded() && remaining > 5_000
+      ? setTimeout(() => void loadBootstrap(sessionGeneration, undefined, controller.signal).catch(() => undefined), Math.max(5_000, remaining - 20_000))
+      : undefined
     const unsubscribe = gatewayAuth.context.subscribe(() => {
       if (getDdcRequestContext().tenantId && authorization.binding.requestEpoch !== gatewayAuth.context.epoch) clearAuthorization()
     })
-    return () => { clearTimeout(deadline); unsubscribe() }
-  }, [authorization, clearAuthorization])
+    return () => { clearTimeout(deadline); clearTimeout(renewal); controller.abort(); unsubscribe() }
+  }, [authorization, clearAuthorization, loadBootstrap, sessionGeneration])
 
   const value = useMemo(
     () => ({authorization, identity, tenantId, sessionGeneration, authorized, loading, error,

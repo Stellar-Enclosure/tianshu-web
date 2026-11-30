@@ -385,20 +385,20 @@ it('uses the installed SDK for PKCE, signed Resource authorization and direct pe
   expect(sessionStorage.length).toBe(0)
 })
 
-it('accepts only the configured tenant and Resource hints for an embedded popup', async () => {
+it('never opens an authorization popup from an unconfigured Portal origin', async () => {
   const open = vi.fn().mockReturnValue(null)
   const browser = {origin: webOrigin, location: {origin: webOrigin}, open, __POWERED_BY_WUJIE__: true,
     $wujie: {props: {resourceContext: {issuer: otherTenant.issuer, tenantId: '21', resource}}}}
   const auth = createTianshuAuth(config, base, browser as unknown as Window, {crypto: webcrypto as unknown as Crypto})
   expect(auth.standaloneUrl()).toBe(webOrigin + base)
-  await expect(auth.login('/')).rejects.toMatchObject({code: 'POPUP_UNAVAILABLE'})
-  expect(open).toHaveBeenCalledTimes(1)
+  await expect(auth.login('/')).rejects.toMatchObject({code: 'INVALID_CONFIGURATION'})
+  expect(open).not.toHaveBeenCalled()
 
   browser.$wujie.props.resourceContext.resource = webOrigin + '/other-resource'
   await expect(auth.login('/')).rejects.toMatchObject({code: 'INVALID_CONFIGURATION'})
-  expect(open).toHaveBeenCalledTimes(1)
+  expect(open).not.toHaveBeenCalled()
   browser.$wujie.props.resourceContext.resource = resource
   browser.origin = 'https://different-portal.example.invalid'
-  await expect(auth.login('/')).rejects.toMatchObject({code: 'POPUP_UNAVAILABLE'})
-  expect(open).toHaveBeenCalledTimes(1)
+  await expect(auth.login('/')).rejects.toMatchObject({code: 'INVALID_CONFIGURATION'})
+  expect(open).not.toHaveBeenCalled()
 })
