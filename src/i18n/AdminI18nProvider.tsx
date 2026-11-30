@@ -1,6 +1,6 @@
 import {createInstance} from 'i18next'
 import {gatewayAuth} from '../auth/gatewayAuth'
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Alert, App as AntdApp, Button, ConfigProvider, Space, Spin} from 'antd'
 import {ReloadOutlined} from '@ant-design/icons'
@@ -63,6 +63,16 @@ function SessionMessages({identity, authorized, children}: {identity: string; au
     return context.sessionGeneration === session.sessionGeneration && context.tenantId === session.tenantId
   }, [session])
   useEffect(() => () => { loader.current?.dispose(); loader.current = null }, [])
+  useLayoutEffect(() => {
+    const activeLoader = loader.current
+    if (!activeLoader || !authorization) return
+    try {
+      activeLoader.setIdentity({...authorization.binding, snapshotExpiresAt: authorization.snapshot.snapshotExpiresAt})
+    } catch {
+      // Authorization can expire or be invalidated before React commits the renewal.
+      activeLoader.setIdentity(null)
+    }
+  }, [authorization])
 
   const bootstrapQuery = useQuery({
     queryKey: ['tianshu-ui', identity, 'bootstrap'],

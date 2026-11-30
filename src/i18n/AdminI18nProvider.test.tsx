@@ -192,6 +192,38 @@ describe('AdminI18nProvider with the real page SDK', () => {
     expect(localStorage.getItem('tianshu.admin.locale')).toBe('en-US')
   })
 
+  it('continues translating and switching languages after an early authorization renewal', async () => {
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const initial = auth.authorization!
+    auth.authorization = {...initial, snapshot: {...initial.snapshot, snapshotExpiresAt: new Date(now + 30_000).toISOString()}}
+    const {connections} = installLocaleHost('en-US')
+    const capture = vi.fn<(translate: AdminTranslate) => void>()
+    const view = renderProvider({capture})
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('1001 Enterprise text 1')
+    await waitFor(() => expect(connections).toHaveLength(1))
+    const english = capture.mock.lastCall![0]
+    const draft = screen.getByLabelText('Draft')
+    fireEvent.change(draft, {target: {value: 'Unsaved configuration'}})
+
+    clock.mockReturnValue(now + 20_000)
+    auth.authorization = {...initial, snapshot: {...initial.snapshot, snapshotExpiresAt: new Date(now + 120_000).toISOString()}}
+    view.rerenderSession()
+    clock.mockReturnValue(now + 30_001)
+    expect(english('title')).toBe('1001 Enterprise text 1')
+
+    await act(async () => { expect(await connections.at(-1)!.changeLocale('zh-CN')).toBe(true) })
+    expect(screen.getByTestId('page-title')).toHaveTextContent('1001 企业文案 1')
+    expect(screen.getByTestId('common-save')).toHaveTextContent('保存')
+    expect(screen.getByLabelText('Draft')).toBe(draft)
+    expect(draft).toHaveValue('Unsaved configuration')
+
+    await act(async () => { expect(await connections.at(-1)!.changeLocale('en-US')).toBe(true) })
+    expect(screen.getByTestId('page-title')).toHaveTextContent('1001 Enterprise text 1')
+    expect(screen.getByTestId('common-save')).toHaveTextContent('Save')
+    expect(draft).toHaveValue('Unsaved configuration')
+  })
+
   it('reports a failed Portal switch and keeps the current language and input', async () => {
     const {connections} = installLocaleHost()
     renderProvider()
