@@ -2,7 +2,7 @@ import {createInstance} from 'i18next'
 import {gatewayAuth} from '../auth/gatewayAuth'
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {skipToken, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Alert, App as AntdApp, Button, ConfigProvider, Skeleton, Space, Spin} from 'antd'
+import {Alert, App as AntdApp, Button, ConfigProvider, Result, Skeleton, Space, Spin} from 'antd'
 import {ReloadOutlined} from '@ant-design/icons'
 import {createPageI18nLoader, type PageI18nResult, type PageI18nLoader} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useAuth} from '../auth/AuthContext'
@@ -41,7 +41,14 @@ const Context = createContext<MessagesContext | null>(null)
 const bundleKey = (identity: string, pageCode: string | undefined, locale: string) => ['tianshu-ui', identity, pageCode, locale] as const
 
 export function AdminI18nProvider({children, pageCode}: {children: ReactNode; pageCode?: string}) {
-  const {tenantId, sessionGeneration, authorized, authorization} = useAuth()
+  const {tenantId, sessionGeneration, authorized, authorization, permissionExpired, loading, refreshAuthorization} = useAuth()
+  if (permissionExpired) {
+    const english = initialLocale().toLowerCase().startsWith('en')
+    return <Result status="warning" title={english ? 'Page permissions expired' : '页面权限已过期'}
+      extra={<Button type="primary" loading={loading} onClick={refreshAuthorization}>
+        {english ? 'Refresh permissions' : '刷新权限'}
+      </Button>} />
+  }
   const identity = JSON.stringify([tenantId, sessionGeneration, authorized, authorization?.binding])
   return <SessionMessages key={identity} identity={identity} authorized={authorized} pageCode={pageCode}>
     {children}
@@ -194,7 +201,8 @@ function useBundleMessages(identity: string, code: string | undefined, locale: s
       return load(code, locale, false, signal)
     },
     staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
   const t = useCallback<AdminTranslate>((key, values) => query.data?.t(key, values) ?? key, [query.data])
   return {t, locale, loading: !query.data, error: query.error,

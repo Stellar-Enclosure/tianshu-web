@@ -22,6 +22,13 @@ type UnsavedChangesGuard = () => Promise<boolean>
 
 export {gatewayAuth}
 
+class PermissionSnapshotExpiredError extends Error {
+  constructor() {
+    super('Permission snapshot expired')
+    this.name = 'PermissionSnapshotExpiredError'
+  }
+}
+
 export type TianshuAuthorization = {
   readonly identity: PublicOAuthIdentity
   readonly snapshot: PermissionSnapshot
@@ -34,12 +41,14 @@ type AuthContextValue = {
   readonly tenantId: string
   readonly sessionGeneration: number
   readonly authorized: boolean
+  readonly permissionExpired: boolean
   loading: boolean
   error?: Error
   registerUnsavedChangesGuard: (guard: UnsavedChangesGuard) => () => void
   standaloneUrl?: string
   login: (returnTo?: string) => Promise<void>
   logout: (sso?: boolean) => Promise<void>
+  refreshAuthorization: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -122,9 +131,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
 
   const refreshAuthorization = useCallback(() => {
     const generation = beginSession()
-    setError(undefined)
+    setError(current => current instanceof PermissionSnapshotExpiredError ? current : undefined)
     setLoading(true)
-    void loadBootstrap(generation).catch(failure => {
+    void loadBootstrap(generation).then(() => {
+      if (isCurrentDdcSession(generation)) setError(undefined)
+    }).catch(failure => {
       if (isCurrentDdcSession(generation)) setError(failure instanceof Error ? failure : new AdminMessageError('auth.tenantFailed'))
     }).finally(() => { if (isCurrentDdcSession(generation)) setLoading(false) })
   }, [beginSession, loadBootstrap])
@@ -201,23 +212,23 @@ export function AuthProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     if (!authorization) return
     const remaining = Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now()
-    const embedded = gatewayAuth.isEmbedded()
-    const deadline = setTimeout(embedded ? refreshAuthorization : clearAuthorization, Math.max(1, Math.min(remaining, 2_147_483_647)))
-    const controller = new AbortController()
-    const renewal = embedded && remaining > 5_000
-      ? setTimeout(() => void loadBootstrap(sessionGeneration, undefined, controller.signal).catch(() => undefined), Math.max(5_000, remaining - 20_000))
-      : undefined
+    const deadline = setTimeout(() => {
+      if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
+      clearAuthorization()
+      setError(new PermissionSnapshotExpiredError())
+    }, Math.max(1, Math.min(remaining, 2_147_483_647)))
     const unsubscribe = gatewayAuth.context.subscribe(() => {
       if (getDdcRequestContext().tenantId && authorization.binding.requestEpoch !== gatewayAuth.context.epoch) clearAuthorization()
     })
-    return () => { clearTimeout(deadline); clearTimeout(renewal); controller.abort(); unsubscribe() }
-  }, [authorization, clearAuthorization, loadBootstrap, refreshAuthorization, sessionGeneration])
+    return () => { clearTimeout(deadline); unsubscribe() }
+  }, [authorization, clearAuthorization, sessionGeneration])
 
   const value = useMemo(
-    () => ({authorization, identity, tenantId, sessionGeneration, authorized, loading, error,
-      registerUnsavedChangesGuard, login, logout, standaloneUrl: gatewayAuth.standaloneUrl()}),
+    () => ({authorization, identity, tenantId, sessionGeneration, authorized,
+      permissionExpired: error instanceof PermissionSnapshotExpiredError, loading, error,
+      registerUnsavedChangesGuard, login, logout, refreshAuthorization, standaloneUrl: gatewayAuth.standaloneUrl()}),
     [authorization, authorized, error, identity, loading, login, logout, registerUnsavedChangesGuard,
-      sessionGeneration, tenantId],
+      refreshAuthorization, sessionGeneration, tenantId],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

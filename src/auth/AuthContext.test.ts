@@ -2,7 +2,7 @@ import {webcrypto} from 'node:crypto'
 import type {PublicOAuthRegistration} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {createTianshuAuth} from './gatewayAuth'
 import { createElement } from 'react'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as apiClient from '../api/client'
 import {ddcApi} from '../api/client'
@@ -10,6 +10,10 @@ import type {PermissionSnapshot} from '@stellar-enclosure/stellar-enclosure-web-
 import {permissionSnapshot, gatewayIdentity} from '../test/permissionFixture'
 import { AuthProvider, gatewayAuth, useAuth } from './AuthContext'
 import { renderWithQueryClient } from '../test/renderWithQueryClient'
+import * as adminI18n from '../api/adminI18n'
+import {AdminI18nProvider} from '../i18n/AdminI18nProvider'
+
+vi.unmock('../i18n/AdminI18nProvider')
 
 type RequestContext = { tenantId?: string; sessionGeneration: number }
 
@@ -63,6 +67,7 @@ describe('AuthContext tenant session isolation', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('rejects an otherwise well-formed permission view for a different verified subject', async () => {
@@ -91,6 +96,66 @@ describe('AuthContext tenant session isolation', () => {
 
     await waitFor(() => expect(requestContext().tenantId).toBe('1001'))
     unmount()
+  })
+
+  it.each(['embedded', 'standalone'] as const)('keeps permission expiry local in %s mode', async (mode) => {
+    vi.useFakeTimers()
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('zh-CN')
+    vi.spyOn(gatewayAuth, 'isEmbedded').mockReturnValue(mode === 'embedded')
+    const snapshot = bootstrap('1001')
+    const permissions = vi.spyOn(gatewayAuth, 'bootstrap').mockImplementation(async () => ({
+      ...snapshot, snapshotExpiresAt: new Date(Date.now() + 30_000).toISOString(),
+    }))
+    const publicBundle = vi.spyOn(adminI18n, 'getPublicI18nBundle').mockResolvedValue({
+      pageCode: 'tianshu.auth', locale: 'zh-CN', defaultLocale: 'zh-CN', version: '1', messages: {},
+    })
+    const protectedBundle = vi.spyOn(adminI18n, 'getAdminI18nBundle').mockResolvedValue({
+      pageCode: 'common', locale: 'zh-CN', defaultLocale: 'zh-CN', version: '1', messages: {},
+      catalogScope: snapshot.catalogScope, catalogActivationVersion: snapshot.catalogVersion,
+      sourceVersions: {backend: 'a'.repeat(64)}, publishedOverrideRevisions: {}, diagnostics: [],
+    })
+    vi.spyOn(adminI18n, 'getAdminI18nBootstrap').mockResolvedValue({
+      scope: {bizCode: 'xingyuan', namespaceCode: 'default', env: 'local', appCode: 'tianshu'},
+      defaultLocale: 'zh-CN', locales: ['zh-CN'], pages: [], canInitialize: false,
+    })
+    const view = renderWithQueryClient(createElement(AuthProvider, null,
+      createElement(AdminI18nProvider, {children: createElement(SessionProbe)})))
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(screen.getByTestId('tenant')).toHaveTextContent('1001')
+    const publicReads = publicBundle.mock.calls.length
+    const protectedReads = protectedBundle.mock.calls.length
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(screen.getByText('页面权限已过期')).toBeInTheDocument()
+    expect(screen.queryByTestId('tenant')).not.toBeInTheDocument()
+    expect(requestContext().tenantId).toBeUndefined()
+    expect(permissions).toHaveBeenCalledOnce()
+    expect(publicBundle).toHaveBeenCalledTimes(publicReads)
+    expect(protectedBundle).toHaveBeenCalledTimes(protectedReads)
+
+    if (mode === 'standalone') {
+      const permissionGeneration = requestContext().sessionGeneration
+      const oauthEpoch = gatewayAuth.context.epoch
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(570_000)
+        gatewayAuth.context.invalidate()
+      })
+      expect(gatewayAuth.context.epoch).toBeGreaterThan(oauthEpoch)
+      expect(requestContext().sessionGeneration).toBe(permissionGeneration)
+      expect(screen.getByRole('button', {name: '刷新权限'})).toBeInTheDocument()
+      expect(permissions).toHaveBeenCalledOnce()
+      expect(publicBundle).toHaveBeenCalledTimes(publicReads)
+      expect(protectedBundle).toHaveBeenCalledTimes(protectedReads)
+      view.unmount()
+      return
+    }
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', {name: '刷新权限'})) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    expect(permissions).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('tenant')).toHaveTextContent('1001')
+    view.unmount()
   })
 
   it('clears local tenant state before OIDC navigation and trusts the returned bootstrap', async () => {

@@ -178,7 +178,7 @@ describe('PublishTasksPage', () => {
     expect(screen.queryByText('最后回执时间')).toBeNull()
   })
 
-  it('keeps the current page visible when a background poll fails', async () => {
+  it('waits for a manual refresh and keeps the current page visible if it fails', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let pageAttempts = 0
     vi.mocked(fetch).mockImplementation((input) => {
@@ -196,12 +196,14 @@ describe('PublishTasksPage', () => {
     expect(await screen.findByText('change-9')).toBeInTheDocument()
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(15_000)
+      await vi.advanceTimersByTimeAsync(60_000)
     })
+    expect(pageAttempts).toBe(1)
 
-    await waitFor(() => expect(pageAttempts).toBeGreaterThanOrEqual(2))
+    fireEvent.click(screen.getByRole('button', { name: '刷新当前页' }))
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1))
+    expect(pageAttempts).toBe(2)
     expect(screen.getByText('change-9')).toBeInTheDocument()
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
   it('retries only after the Ant Design confirmation', async () => {
@@ -221,9 +223,10 @@ describe('PublishTasksPage', () => {
       String(input).includes('/retry') && init?.method === 'POST')).toBe(true))
   })
 
-  it('locates a deep-linked ?changeId= task via detail API, restores draft/submitted/scroll in four-region layout, and pauses 15s polling when suspended', async () => {
+  it('locates a deep-linked task, restores its draft and layout, and stays idle after suspension', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let pageCalls = 0
+    let detailCalls = 0
     vi.mocked(fetch).mockImplementation((input) => {
       const endpoint = new URL(String(input))
       const url = endpoint.pathname + endpoint.search
@@ -232,6 +235,7 @@ describe('PublishTasksPage', () => {
         return Promise.resolve(jsonResponse(pageRecord(1)))
       }
       if (url.endsWith('/publish-tasks/change-deep')) {
+        detailCalls += 1
         return Promise.resolve(jsonResponse(record({
           ...task,
           id: 't-deep',
@@ -300,6 +304,7 @@ describe('PublishTasksPage', () => {
     })
     fireEvent.change(screen.getByPlaceholderText('Change ID'), { target: { value: 'draft-id-only' } })
     const callsWhileActive = pageCalls
+    expect(detailCalls).toBe(1)
 
     await act(async () => {
       await attachedPort?.present({
@@ -312,6 +317,7 @@ describe('PublishTasksPage', () => {
       await vi.advanceTimersByTimeAsync(15_000)
     })
     expect(pageCalls).toBe(callsWhileActive)
+    expect(detailCalls).toBe(1)
 
     // Unmount (switch to another internal route) and remount restores draft filter
     view.rerender(ui(false))

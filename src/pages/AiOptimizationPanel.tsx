@@ -18,7 +18,7 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { DdcApiError } from '../api/client'
 import {
   ddcAiQueryKeys,
@@ -42,7 +42,6 @@ import { uuidV7 } from '../lib/uuid'
 
 type Props = {
   resourceId: string
-  pollIntervalMs?: number
 }
 
 const TERMINAL_STATES: readonly DdcAiRunState[] = ['SUCCEEDED', 'FAILED', 'SKIPPED']
@@ -119,7 +118,7 @@ const utcTime = (value: string | null | undefined, locale: string, t: AdminTrans
   ? <span title={t('feedback.utcTime', { value })}>{formatTime(value, locale)}</span>
   : '—'
 
-export default function AiOptimizationPanel({ resourceId, pollIntervalMs = 2000 }: Props) {
+export default function AiOptimizationPanel({ resourceId }: Props) {
   const { t, locale } = usePageMessages('tianshu.ai.editor')
   const fieldsWritable = useDdcWritable('DdcAiOptimizationPolicyCommand')
   const triggerWritable = useDdcWritable('DdcAiOptimizationTriggerCommand')
@@ -155,21 +154,14 @@ export default function AiOptimizationPanel({ resourceId, pollIntervalMs = 2000 
     queryKey: ddcAiQueryKeys.optimizationRun(resourceId, trackedRunId ?? 'none'),
     queryFn: ({ signal }) => getAiOptimizationRun(resourceId, trackedRunId!, { signal }),
     enabled: trackedRunId !== null,
-    staleTime: 0,
-    refetchInterval: (query) => {
-      const state = query.state.data?.state
-      return state && TERMINAL_STATES.includes(state) ? false : pollIntervalMs
-    },
   })
   const trackedRun = runQuery.data
   const runActive = trackedRun !== undefined && !TERMINAL_STATES.includes(trackedRun.state)
-  const trackedTerminalState = trackedRun && TERMINAL_STATES.includes(trackedRun.state) ? trackedRun.state : null
-
-  useEffect(() => {
-    if (trackedTerminalState === null) return
-    void queryClient.invalidateQueries({ queryKey: ddcAiQueryKeys.optimizationPolicy(resourceId) })
-    void queryClient.invalidateQueries({ queryKey: ddcAiQueryKeys.optimizationRunsAll(resourceId) })
-  }, [trackedRunId, trackedTerminalState, queryClient, resourceId])
+  const refreshStatus = () => {
+    void policyQuery.refetch()
+    void runsQuery.refetch()
+    if (trackedRunId !== null) void runQuery.refetch()
+  }
 
   const fields = policy ? { ...policyFields(policy), ...edits } : null
   const errors = fields ? validationErrors(fields, t) : []
@@ -218,7 +210,8 @@ export default function AiOptimizationPanel({ resourceId, pollIntervalMs = 2000 
 
   if (policyQuery.isPending) return <Spin />
   if (policyQuery.isError || !policy || !fields) {
-    return <Alert type="error" showIcon title={t('optimization.unavailable', { error: failureText(policyQuery.error, t) })} />
+    return <Alert type="error" showIcon title={t('optimization.unavailable', { error: failureText(policyQuery.error, t) })}
+      action={<Button loading={policyQuery.isFetching} onClick={() => void policyQuery.refetch()}>{t('common.retry')}</Button>} />
   }
 
   const runColumns: TableColumnsType<DdcAiOptimizationRunResult> = [
@@ -248,8 +241,16 @@ export default function AiOptimizationPanel({ resourceId, pollIntervalMs = 2000 
         />
       )}
       {failure && <Alert type="error" showIcon closable title={failureText(failure.error, t)} onClose={() => setFailure(undefined)} />}
+      {(runsQuery.error || runQuery.error) && (
+        <Alert type="warning" showIcon title={failureText(runsQuery.error ?? runQuery.error, t)} />
+      )}
 
-      <Card title={t('optimization.snapshot')}>
+      <Card title={t('optimization.snapshot')} extra={
+        <Button aria-label={t('common.refresh')}
+          loading={policyQuery.isFetching || runsQuery.isFetching || runQuery.isFetching} onClick={refreshStatus}>
+          {t('common.refresh')}
+        </Button>
+      }>
         <Descriptions
           size="small"
           column={3}

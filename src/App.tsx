@@ -180,10 +180,10 @@ function TianshuWorkbenchBridge({
   translate?: TranslateFn
   children: ReactNode
 }) {
-  const {authorization, authorized, loading, error} = useAuth()
+  const {authorization, authorized, loading, error, permissionExpired} = useAuth()
   const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
 
-  const status: AppCatalogStatus = loading
+  const status: AppCatalogStatus = loading || permissionExpired
     ? 'authorizing'
     : error
       ? 'failed'

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DdcApiError, setDdcExpectedTenantId } from '../api/client'
 import type {
@@ -93,7 +93,7 @@ const page = (records: DdcAiOptimizationRunResult[]): PageResultRecord<DdcAiOpti
   timestamp: 1,
 } as PageResultRecord<DdcAiOptimizationRunResult>)
 
-const renderPanel = () => renderWithQueryClient(<AiOptimizationPanel resourceId="810001" pollIntervalMs={20} />)
+const renderPanel = () => renderWithQueryClient(<AiOptimizationPanel resourceId="810001" />)
 
 describe('AiOptimizationPanel', () => {
   beforeEach(() => {
@@ -103,6 +103,7 @@ describe('AiOptimizationPanel', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
     vi.clearAllMocks()
     setDdcExpectedTenantId(undefined)
   })
@@ -160,12 +161,11 @@ describe('AiOptimizationPanel', () => {
     expect(screen.getByRole('button', { name: '保存并重新启用' })).toBeDisabled()
   })
 
-  it('trigger posts an Idempotency-Key and polls until terminal state', async () => {
+  it('triggers once with an Idempotency-Key and updates progress after manual refresh', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true})
     aiApi.getAiOptimizationPolicy.mockResolvedValue(policy({ persisted: true, revision: '2' }))
     aiApi.triggerAiOptimizationRun.mockResolvedValue(run({ state: 'PENDING' }))
-    aiApi.getAiOptimizationRun
-      .mockResolvedValueOnce(run({ state: 'RUNNING' }))
-      .mockResolvedValue(run({ state: 'SUCCEEDED', producedVersionId: '10', producedVersionNo: '4' }))
+    aiApi.getAiOptimizationRun.mockResolvedValue(run({ state: 'SUCCEEDED', producedVersionId: '10', producedVersionNo: '4' }))
     renderPanel()
 
     fireEvent.change(await screen.findByRole('textbox', { name: '运行备注' }), { target: { value: 'manual' } })
@@ -174,11 +174,14 @@ describe('AiOptimizationPanel', () => {
     await waitFor(() => expect(aiApi.triggerAiOptimizationRun).toHaveBeenCalledTimes(1))
     expect(aiApi.triggerAiOptimizationRun.mock.calls[0][1]).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
     expect(aiApi.triggerAiOptimizationRun.mock.calls[0][2]).toEqual({ note: 'manual' })
-    expect(await screen.findByText('成功', { selector: '.ant-tag' }, { timeout: 2000 })).toBeInTheDocument()
-    const polls = aiApi.getAiOptimizationRun.mock.calls.length
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(aiApi.getAiOptimizationRun.mock.calls.length).toBe(polls)
-    expect(aiApi.getAiOptimizationPolicy.mock.calls.length).toBeGreaterThan(1)
+    expect(await screen.findByText('待执行', { selector: '.ant-tag' })).toBeInTheDocument()
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+    expect(aiApi.getAiOptimizationRun).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /^刷\s*新$/ }))
+    expect(await screen.findByText('成功', { selector: '.ant-tag' })).toBeInTheDocument()
+    expect(aiApi.getAiOptimizationRun).toHaveBeenCalledTimes(1)
+    expect(aiApi.getAiOptimizationPolicy).toHaveBeenCalledTimes(2)
   })
 
   it('shows channel disabled banner on 503', async () => {

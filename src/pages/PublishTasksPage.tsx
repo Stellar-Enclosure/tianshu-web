@@ -30,7 +30,6 @@ import { formatAdminError } from '../i18n/errors'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { AdminPageState as PageState } from '../components/page/AdminPageState'
 import type { DdcPublishProcessEvidence, DdcPublishResult, DdcPublishTask } from '../api/types'
-import AdminPageHeader from '../components/page/AdminPageHeader'
 import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
 import {
   buildQuery,
@@ -40,8 +39,6 @@ import {
   syncWorkbenchSnapshotSession,
   writeWorkbenchSnapshot,
 } from '../lib/query'
-
-const POLL_INTERVAL_MS = 15_000
 
 type PublishTaskFilter = ScopeValue & {
   status: string
@@ -73,7 +70,7 @@ const statusColor = (status: string): string => {
 
 export default function PublishTasksPage() {
   const { t, locale } = usePageMessages('tianshu.publishTasks')
-  const { embedded, active, activeTabKey } = useEmbeddedWorkbench()
+  const { embedded, activeTabKey } = useEmbeddedWorkbench()
   const locationContext = useContext(UNSAFE_LocationContext)
   const searchString = locationContext?.location?.search ?? (typeof window !== 'undefined' ? window.location.search : '')
   const rawChangeIdParam = new URLSearchParams(searchString).get('changeId')?.trim() ?? ''
@@ -170,9 +167,6 @@ export default function PublishTasksPage() {
       { signal },
     ),
     placeholderData: keepPreviousData,
-    refetchInterval: active ? POLL_INTERVAL_MS : false,
-    refetchIntervalInBackground: active,
-    staleTime: 0,
   })
 
   const detailQuery = useQuery({
@@ -182,8 +176,6 @@ export default function PublishTasksPage() {
       `/api/v1/tianshu/publish-tasks/${encodeURIComponent(detailTask!.changeId)}`,
       { signal },
     ),
-    refetchInterval: active && detailTask !== null ? POLL_INTERVAL_MS : false,
-    staleTime: 0,
   })
 
   const retryMutation = useMutation({
@@ -372,10 +364,7 @@ export default function PublishTasksPage() {
       }}
     >
       {!embedded && (
-        <AdminPageHeader
-          title={t('title')}
-          description={t('description')}
-        />
+        <Typography.Title level={3}>{t('title')}</Typography.Title>
       )}
       <WorkspaceList
         ariaLabel={t('title')}
@@ -410,7 +399,8 @@ export default function PublishTasksPage() {
           </Space>
         )}
         toolbar={(
-          <Button type="primary" onClick={() => { void tasksQuery.refetch() }}>
+          <Button type="primary" aria-label={t('actions.refreshPage')} loading={tasksQuery.isFetching}
+            onClick={() => void tasksQuery.refetch()}>
             {t('actions.refreshPage')}
           </Button>
         )}
@@ -449,7 +439,9 @@ export default function PublishTasksPage() {
         open={detailTask !== null}
         title={t('detail.title', { changeId: detailTask?.changeId ?? '' })}
         onCancel={() => setDetailTask(null)}
-        footer={null}
+        footer={<Button aria-label={t('common.refresh')} loading={detailQuery.isFetching} onClick={() => void detailQuery.refetch()}>
+          {t('common.refresh')}
+        </Button>}
         width={screens.md ? 720 : 'calc(100vw - 24px)'}
       >
         <Spin spinning={detailQuery.isFetching}>
