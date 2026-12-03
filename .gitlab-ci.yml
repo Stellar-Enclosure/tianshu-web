@@ -7,3 +7,25 @@ variables:
   STELLAR_CI_TEMPLATE_REF: "33d62d38dcee2481cce8ae2c9047d7fcb65a7d98"
   STELLAR_IMAGE: "tianshu-web"
   STELLAR_REQUIRE_PERMISSION_BUILD: "true"
+
+verify-build:
+  artifacts:
+    paths:
+      - dist/
+      - .generated/permissions/manifest-v1.json
+      - .generated/permissions/artifact-record.json
+
+build-image:
+  before_script:
+    - |
+      set -eu
+      if [ "${VITE_BASE_PATH:-/}" = "/tianshu/" ]; then
+        grep -Fq 'src="/tianshu/config.js"' dist/index.html
+        grep -Fq 'src="/tianshu/assets/' dist/index.html
+        printf '%s\n' "$CI_COMMIT_SHA" | grep -Eq '^[a-f0-9]{40}$'
+        STELLAR_DOCKERFILE=.stellar-ci/tenant-path.Dockerfile
+        cp Dockerfile "$STELLAR_DOCKERFILE"
+        printf 'LABEL org.opencontainers.image.revision="%s" io.stellar-enclosure.web.base-path="/tianshu/"\n' \
+          "$CI_COMMIT_SHA" >> "$STELLAR_DOCKERFILE"
+        export STELLAR_DOCKERFILE
+      fi
