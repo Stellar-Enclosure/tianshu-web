@@ -79,8 +79,10 @@ export default function AdminLayout() {
   const workbenchMode = wujieProps?.workbenchHost !== undefined
   const embedded = wujieProps?.embedded === true
 
+  const platformName = t('shell.platformName')
   const config: EnterpriseLayoutConfig = {
-    platformName: t('shell.platformName'),
+    platformName,
+    logo: <img src={`${import.meta.env.BASE_URL}favicon.png`} alt={platformName} width={28} height={28} style={{display: 'block'}}/>,
     navigation: translatedNavigation,
     labels: {mainMenu: t('shell.mainMenu'), userMenu: t('shell.userMenu'),
       openNavigation: t('shell.openNavigation'), version: t('shell.version')},

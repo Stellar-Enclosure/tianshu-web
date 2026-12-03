@@ -22,7 +22,8 @@ export default defineConfig(async ({mode, command}) => {
 
   return {
     base: basePath,
-    plugins: [react(), egonFaviconPlugin(), ...permissionPlugins],
+    // index.html supplies the base-aware icon URL. The SDK plugin serves and emits the file.
+    plugins: [react(), {...egonFaviconPlugin(), transformIndexHtml: undefined}, ...permissionPlugins],
     resolve: {
       dedupe: ["react", "react-dom", "react-i18next", "i18next", "antd", "@tanstack/react-query", "react-router-dom", "@ant-design/icons"],
     },

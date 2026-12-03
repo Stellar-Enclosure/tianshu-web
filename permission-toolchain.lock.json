@@ -3,9 +3,9 @@
   "mode": "PINNED_COMMIT",
   "nodeMajor": 24,
   "sdk": {
-    "commit": "ea97edf94db388062989813af4a046b5283c77e3",
-    "sourceDigest": "598b5af07befec9ab3576aab6a171cdb6fd2e231a2699adc35315f5cf955ebe7",
-    "dependencyLockSha256": "657865e0f9dffab3a499d5149daa023ae9bf2e8595800c74ce8d7e158ba80196"
+    "commit": "6322918b6d8f633e963deafa42e1bb82f2827df3",
+    "sourceDigest": "1acb84760823767ebc0a2086081d7374d93a4ff4f79024ed74c44c87483bc737",
+    "dependencyLockSha256": "618a985cdcf8077dd5441ebde1e41a0a112a0aa9b7b8e6d656f6d6426b000008"
   },
   "contract": {
     "coordinates": "top.egon:stellar-enclosure-tianquan-jianshen-contract:0.0.1",
