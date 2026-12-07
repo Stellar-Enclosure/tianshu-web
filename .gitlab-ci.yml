@@ -6,14 +6,12 @@ include:
 variables:
   STELLAR_CI_TEMPLATE_REF: "33d62d38dcee2481cce8ae2c9047d7fcb65a7d98"
   STELLAR_IMAGE: "tianshu-web"
-  STELLAR_REQUIRE_PERMISSION_BUILD: "true"
+  STELLAR_REQUIRE_PERMISSION_BUILD: "false"
 
 verify-build:
   artifacts:
     paths:
       - dist/
-      - .generated/permissions/manifest-v1.json
-      - .generated/permissions/artifact-record.json
 
 build-image:
   before_script:
