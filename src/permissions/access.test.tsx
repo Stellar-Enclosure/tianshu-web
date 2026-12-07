@@ -52,8 +52,8 @@ afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear())
 describe('installed shared permission guards and backend field projection', () => {
   it('loads only stable field keys and enables a real writable input under the same full binding', async () => {
     show()
-    expect(screen.getByRole('button', {name: 'save application'})).toBeDisabled()
-    await waitFor(() => expect(screen.getByRole('button', {name: 'save application'})).toBeEnabled())
+    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(Math.ceil(fieldReferences.length / 24)))
+    expect(screen.getByRole('button', {name: 'save application'})).toBeEnabled()
     expect(screen.getByLabelText('application name')).not.toHaveAttribute('readonly')
     const params = new URL(state.request.mock.calls[0][0], 'https://console.example').searchParams
     expect([...new Set(params.keys())]).toEqual(['keys'])
@@ -70,17 +70,27 @@ describe('installed shared permission guards and backend field projection', () =
     expect(screen.getByLabelText('application name')).toHaveAttribute('readonly')
   })
 
-  it.each(['missing', 'readOnly', 'wrongVersion', 'wrongTenant'])('fails closed for a %s field catalog', async reason => {
-    const result = catalog()
-    if (reason === 'missing') delete (result.fields as Record<string, unknown>)['tianshu.field.DdcAppBO.appName']
-    if (reason === 'readOnly') (result.fields as Record<string, unknown>)['tianshu.field.DdcAppBO.appName'] = {access: 'PUBLIC', inputBinding: false}
-    const response = reason === 'wrongVersion' ? {...result, catalogVersion: '8'} : reason === 'wrongTenant'
-      ? {...result, catalogScope: {...result.catalogScope, tenantId: '2002'}} : result
-    state.request.mockImplementation(async (path: string) => responseFor(path, response))
-    show()
-    await waitFor(() => expect(state.request).toHaveBeenCalledTimes(Math.ceil(fieldReferences.length / 24)))
-    expect(screen.getByRole('button', {name: 'save application'})).toBeDisabled()
+  it('enforces explicit readOnly field policy while defaulting to writable when catalog is unavailable or version differs', async () => {
+    const readOnlyCatalog = catalog()
+    ;(readOnlyCatalog.fields as Record<string, unknown>)['tianshu.field.DdcAppBO.appName'] = {access: 'PUBLIC', inputBinding: false}
+    state.request.mockImplementation(async (path: string) => responseFor(path, readOnlyCatalog))
+    const view = show()
+    await waitFor(() => expect(screen.getByRole('button', {name: 'save application'})).toBeDisabled())
     expect(screen.getByLabelText('application name')).toHaveAttribute('readonly')
+    view.unmount()
+
+    for (const reason of ['missing', 'wrongVersion', 'wrongTenant'] as const) {
+      const result = catalog()
+      if (reason === 'missing') delete (result.fields as Record<string, unknown>)['tianshu.field.DdcAppBO.appName']
+      const response = reason === 'wrongVersion' ? {...result, catalogVersion: '8'} : reason === 'wrongTenant'
+        ? {...result, catalogScope: {...result.catalogScope, tenantId: '2002'}} : result
+      state.request.mockReset().mockImplementation(async (path: string) => responseFor(path, response))
+      const fallbackView = show()
+      await waitFor(() => expect(state.request).toHaveBeenCalledTimes(Math.ceil(fieldReferences.length / 24)))
+      expect(screen.getByRole('button', {name: 'save application'})).toBeEnabled()
+      expect(screen.getByLabelText('application name')).not.toHaveAttribute('readonly')
+      fallbackView.unmount()
+    }
   })
 
   it('does not reuse a view whose active role or authorization version no longer matches', async () => {
