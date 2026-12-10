@@ -212,6 +212,14 @@ export function AuthProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     if (!authorization) return
     const remaining = Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now()
+    const leadMs = 15_000
+    const refreshDelay = Math.max(1_000, Math.min(remaining - leadMs, 2_147_483_647))
+    const silentRenew = setTimeout(() => {
+      if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
+      void loadBootstrap(sessionGeneration).catch(() => {
+        // If silent renewal fails, the hard expiry timer below will surface the error cleanly.
+      })
+    }, refreshDelay)
     const deadline = setTimeout(() => {
       if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
       clearAuthorization()
@@ -220,8 +228,8 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const unsubscribe = gatewayAuth.context.subscribe(() => {
       if (getDdcRequestContext().tenantId && authorization.binding.requestEpoch !== gatewayAuth.context.epoch) clearAuthorization()
     })
-    return () => { clearTimeout(deadline); unsubscribe() }
-  }, [authorization, clearAuthorization, sessionGeneration])
+    return () => { clearTimeout(silentRenew); clearTimeout(deadline); unsubscribe() }
+  }, [authorization, clearAuthorization, loadBootstrap, sessionGeneration])
 
   const value = useMemo(
     () => ({authorization, identity, tenantId, sessionGeneration, authorized,

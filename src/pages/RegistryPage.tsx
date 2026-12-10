@@ -211,7 +211,7 @@ export default function RegistryPage() {
         filters={(
           <Space wrap>
             <ScopeSelects value={draft} onChange={setDraft} />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
+            <Button type="primary" loading={servicesQuery.isFetching} onClick={applyFilter}>{t('common.search')}</Button>
             <Button onClick={resetFilter}>{t('common.reset')}</Button>
           </Space>
         )}
