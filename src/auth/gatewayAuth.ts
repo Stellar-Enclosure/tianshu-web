@@ -74,6 +74,7 @@ export function createTianshuAuth(text: string | undefined, base: string,
   const client = config && effectiveRegistrations && createPublicOAuthClient({...options, registrations: effectiveRegistrations, activeResource: config.activeResource,
     browserWindow: options.browserWindow ?? browser})
   let selected = config?.activeResource
+  let lastSubject: string | undefined
   let callback: {readonly url: string; readonly result: Promise<string | undefined>} | undefined
   for (const registration of config?.registrations ?? []) {
     client?.authority(registration.id).context.subscribe(() => context.invalidate())
@@ -102,7 +103,9 @@ export function createTianshuAuth(text: string | undefined, base: string,
     const oauth = required(client)
     selected = id
     oauth.selectResource(id)
-    return oauth.authorizeSilently(id, signal, subject)
+    const renewed = await oauth.authorizeSilently(id, signal, subject)
+    lastSubject = renewed.subject
+    return renewed
   }
   return {
     context,
@@ -110,7 +113,27 @@ export function createTianshuAuth(text: string | undefined, base: string,
     apiBaseUrl: () => required(config?.apiBaseUrl),
     identity: async (signal?: AbortSignal) => {
       const id = selection()
-      return embedded() && id ? authorizeEmbedded(id, signal) : identity()
+      const current = embedded() && id ? await authorizeEmbedded(id, signal) : identity()
+      if (current) lastSubject = current.subject
+      return current
+    },
+    recoverUnauthorized: async (signal?: AbortSignal): Promise<boolean> => {
+      const id = selection()
+      if (!client || !id) return false
+      const expectedSubject = embedded()
+        ? browser.$wujie?.props?.resourceContext?.subject
+        : lastSubject ?? client.identity(id)?.subject
+      if (!expectedSubject) return false
+      try {
+        const renewed = await client.authorizeSilently(id, signal, expectedSubject)
+        lastSubject = renewed.subject
+        return true
+      } catch (error) {
+        if (error instanceof PublicOAuthError && error.code === 'AUTHORITY_UNAVAILABLE') {
+          throw new ApiError('授权服务暂不可用，请稍后重试', 503, 'AUTHORITY_UNAVAILABLE', {retryable: true})
+        }
+        return false
+      }
     },
     authority: (expectedTenant: string): ResourceRequestAuthority => {
       const id = selection()
@@ -149,6 +172,8 @@ export function createTianshuAuth(text: string | undefined, base: string,
         const completed = await required(client).completeRedirect(url)
         selected = required(config.registrations.find(registration => registration.tenantId === completed.identity.tenantId
           && registration.issuer === completed.identity.issuer && registration.clientId === completed.identity.clientId)).id
+        lastSubject = completed.identity.subject
+        required(client).enableSilentRenewal(selected)
         return completed.returnTo
       })()
       callback = {url, result}
@@ -159,6 +184,7 @@ export function createTianshuAuth(text: string | undefined, base: string,
     invalidate,
     logout: async (sso = false) => {
       callback = undefined
+      lastSubject = undefined
       if (client) client.logout({sso})
       else context.invalidate()
     },

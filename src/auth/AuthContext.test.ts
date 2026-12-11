@@ -98,14 +98,19 @@ describe('AuthContext tenant session isolation', () => {
     unmount()
   })
 
-  it.each(['embedded', 'standalone'] as const)('keeps permission expiry local in %s mode', async (mode) => {
+  it.each(['embedded', 'standalone'] as const)('silently renews permissions before expiry and falls back to expired prompt in %s mode when renewal fails', async (mode) => {
     vi.useFakeTimers()
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('zh-CN')
     vi.spyOn(gatewayAuth, 'isEmbedded').mockReturnValue(mode === 'embedded')
     const snapshot = bootstrap('1001')
-    const permissions = vi.spyOn(gatewayAuth, 'bootstrap').mockImplementation(async () => ({
+    const fresh = () => ({
       ...snapshot, snapshotExpiresAt: new Date(Date.now() + 30_000).toISOString(),
-    }))
+    })
+    const permissions = vi.spyOn(gatewayAuth, 'bootstrap')
+      .mockImplementationOnce(async () => fresh())
+      .mockImplementationOnce(async () => fresh())
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockImplementation(async () => fresh())
     const publicBundle = vi.spyOn(adminI18n, 'getPublicI18nBundle').mockResolvedValue({
       pageCode: 'tianshu.auth', locale: 'zh-CN', defaultLocale: 'zh-CN', version: '1', messages: {},
     })
@@ -126,11 +131,15 @@ describe('AuthContext tenant session isolation', () => {
     const publicReads = publicBundle.mock.calls.length
     const protectedReads = protectedBundle.mock.calls.length
 
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000) })
+    expect(screen.getByTestId('tenant')).toHaveTextContent('1001')
+    expect(screen.queryByText('页面权限已过期')).not.toBeInTheDocument()
+    expect(permissions).toHaveBeenCalledTimes(2)
+
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
     expect(screen.getByText('页面权限已过期')).toBeInTheDocument()
     expect(screen.queryByTestId('tenant')).not.toBeInTheDocument()
     expect(requestContext().tenantId).toBeUndefined()
-    expect(permissions).toHaveBeenCalledOnce()
     expect(publicBundle).toHaveBeenCalledTimes(publicReads)
     expect(protectedBundle).toHaveBeenCalledTimes(protectedReads)
 
@@ -144,16 +153,12 @@ describe('AuthContext tenant session isolation', () => {
       expect(gatewayAuth.context.epoch).toBeGreaterThan(oauthEpoch)
       expect(requestContext().sessionGeneration).toBe(permissionGeneration)
       expect(screen.getByRole('button', {name: '刷新权限'})).toBeInTheDocument()
-      expect(permissions).toHaveBeenCalledOnce()
-      expect(publicBundle).toHaveBeenCalledTimes(publicReads)
-      expect(protectedBundle).toHaveBeenCalledTimes(protectedReads)
       view.unmount()
       return
     }
 
     await act(async () => { fireEvent.click(screen.getByRole('button', {name: '刷新权限'})) })
     await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-    expect(permissions).toHaveBeenCalledTimes(2)
     expect(screen.getByTestId('tenant')).toHaveTextContent('1001')
     view.unmount()
   })

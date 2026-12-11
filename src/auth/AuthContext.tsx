@@ -118,6 +118,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       || Date.parse(snapshot.snapshotExpiresAt) <= Date.now()) throw new Error('AUTH_CATALOG_SCOPE_MISMATCH')
     if (!isCurrentDdcSession(generation)) return
     const binding = snapshotContext(snapshot, captured.epoch)
+    latestExpiresAt.current = Date.parse(snapshot.snapshotExpiresAt)
     setDdcExpectedTenantId(identity.tenantId)
     setDdcPermissionContext(snapshot, binding)
     setAuthorization({identity, snapshot, binding})
@@ -209,26 +210,43 @@ export function AuthProvider({children}: {children: ReactNode}) {
     }
   }, [beginSession, loadBootstrap, queryClient])
 
+  const latestExpiresAt = useRef(0)
   useEffect(() => {
     if (!authorization) return
-    const remaining = Date.parse(authorization.snapshot.snapshotExpiresAt) - Date.now()
+    const expiresAt = Date.parse(authorization.snapshot.snapshotExpiresAt)
+    latestExpiresAt.current = expiresAt
+    const remaining = expiresAt - Date.now()
     const leadMs = 15_000
-    const refreshDelay = Math.max(1_000, Math.min(remaining - leadMs, 2_147_483_647))
-    const silentRenew = setTimeout(() => {
-      if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
+    let renewing = false
+    const triggerSilentRefresh = () => {
+      if (renewing || !isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
+      renewing = true
       void loadBootstrap(sessionGeneration).catch(() => {
         // If silent renewal fails, the hard expiry timer below will surface the error cleanly.
-      })
-    }, refreshDelay)
+      }).finally(() => { renewing = false })
+    }
+    const refreshDelay = Math.max(1_000, Math.min(remaining - leadMs, 2_147_483_647))
+    const silentRenew = setTimeout(triggerSilentRefresh, refreshDelay)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= expiresAt - leadMs) {
+        triggerSilentRefresh()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     const deadline = setTimeout(() => {
-      if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch) return
+      if (!isCurrentDdcSession(sessionGeneration) || authorization.binding.requestEpoch !== gatewayAuth.context.epoch || Date.now() < latestExpiresAt.current) return
       clearAuthorization()
       setError(new PermissionSnapshotExpiredError())
     }, Math.max(1, Math.min(remaining, 2_147_483_647)))
     const unsubscribe = gatewayAuth.context.subscribe(() => {
       if (getDdcRequestContext().tenantId && authorization.binding.requestEpoch !== gatewayAuth.context.epoch) clearAuthorization()
     })
-    return () => { clearTimeout(silentRenew); clearTimeout(deadline); unsubscribe() }
+    return () => {
+      clearTimeout(silentRenew)
+      clearTimeout(deadline)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      unsubscribe()
+    }
   }, [authorization, clearAuthorization, loadBootstrap, sessionGeneration])
 
   const value = useMemo(

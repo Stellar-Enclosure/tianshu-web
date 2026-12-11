@@ -134,7 +134,21 @@ const requestEnvelope = async (
     const tenant = requireDdcExpectedTenantId()
     headers.set(TENANT_HEADER, encodeURIComponent(tenant))
     const authority = gatewayAuth.authority(tenant)
-    const transport = createHttpClient({baseUrl: authority.apiBaseUrl, authority, fetch: fetchResponse,
+    const fetchWithRecovery: typeof fetch = async (input, init) => {
+      const response = await fetchResponse(input, init)
+      if (response.status === 401 && gatewayAuth.recoverUnauthorized) {
+        const recovered = await gatewayAuth.recoverUnauthorized(init?.signal ?? undefined)
+        init?.signal?.throwIfAborted()
+        if (recovered) {
+          void response.body?.cancel()
+          const retryHeaders = new Headers(init?.headers)
+          retryHeaders.set('Authorization', gatewayAuth.authority(tenant).authorizationHeader())
+          return fetchResponse(input, {...init, headers: retryHeaders})
+        }
+      }
+      return response
+    }
+    const transport = createHttpClient({baseUrl: authority.apiBaseUrl, authority, fetch: fetchWithRecovery,
       onAuthError: status => { if (status === 401) unauthorizedHandler() }})
     payload = await transport.request(path, {method: options.method ?? 'GET', headers, body, signal: options.signal})
   } catch (failure) {
