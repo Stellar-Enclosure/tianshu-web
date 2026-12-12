@@ -7,6 +7,7 @@ import {ReloadOutlined} from '@ant-design/icons'
 import {createPageI18nLoader, type PageI18nResult, type PageI18nLoader} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useAuth} from '../auth/AuthContext'
 import {getDdcRequestContext} from '../api/client'
+import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import {getAdminI18nBootstrap, getAdminI18nBundle, getPublicI18nBundle, type AdminI18nBootstrap} from '../api/adminI18n'
 import bundledCatalogs from '../test/i18nCatalogs.json'
 import {adminAntdLocale} from './antdLocale'
@@ -83,7 +84,7 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   }, [authorization])
 
   const load = useCallback(async (pageCode: string, language: string, refresh = false, signal?: AbortSignal): Promise<AdminMessages> => {
-    const isTianquanSession = authorization?.snapshot.issuer === 'tianquan-session'
+    const isTianquanSession = authorization?.snapshot.issuer === TIANQUAN_SESSION_ISSUER
     const catalogMap = bundledCatalogs as Record<string, Record<string, Record<string, string>>>
     if (authorized && (isTianquanSession || pageCode === 'tianshu.modeling')) {
       const lang = language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
@@ -132,7 +133,7 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   const common = useBundleMessages(identity, authorized ? 'common' : 'tianshu.auth', locale, load)
   const routePage = authorized ? pageCode : undefined
   const route = useBundleMessages(identity, routePage, locale, load)
-  const directoryEnabled = authorized && authorization?.snapshot.issuer !== 'tianquan-session' && !common.loading && (routePage === undefined || !route.loading)
+  const directoryEnabled = authorized && authorization?.snapshot.issuer !== TIANQUAN_SESSION_ISSUER && !common.loading && (routePage === undefined || !route.loading)
   // Let the critical bundles load together. Start the optional directory after
   // they are ready so it doesn't compete with the first protected render.
   const {data: bootstrap, refetch: refetchBootstrap, error: bootstrapError} = useQuery({

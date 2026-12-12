@@ -10,6 +10,7 @@ import {
   type PermissionSnapshot,
 } from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {ddcApi} from '../api/client'
+import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import {useAuth} from '../auth/AuthContext'
 import {fieldReferences, inputFields} from './fieldReferences'
 
@@ -35,7 +36,7 @@ export function FieldCatalogProvider({children}: {children: ReactNode}) {
     queryKey: ['tianshu-field-catalog', authorization?.binding],
     queryFn: ({signal}) => loadFieldCatalog(fieldReferences.map(reference => reference.key), query =>
       ddcApi<BackendFieldCatalog>(`/api/v1/authorization/field-catalog?${query}`, {signal})),
-    enabled: !!authorization && authorization.snapshot.issuer !== 'tianquan-session',
+    enabled: !!authorization && authorization.snapshot.issuer !== TIANQUAN_SESSION_ISSUER,
     staleTime: 30_000,
     retry: false,
   })

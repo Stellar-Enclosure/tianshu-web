@@ -6,6 +6,7 @@ import {isPermissionSnapshot, snapshotContext, type PermissionSnapshot, type Per
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
 import {gatewayAuth} from './gatewayAuth'
+import {TIANQUAN_SESSION_ISSUER} from './tianquanSession'
 import {
   beginDdcSession,
   isCurrentDdcSession,
@@ -118,10 +119,10 @@ async function loadTianquanSessionAuthorization(
   const canEnterTianshu = Boolean(me.superAdmin) || (me.subscribedApps ?? []).includes('tianshu')
   if (!canEnterTianshu) return null
   const tenantId = String(me.tenantId)
-  const subject = me.realName || me.username || 'user'
+  const subject = (me.realName || me.username || 'user').trim().slice(0, 256) || 'user'
   const expiresAt = Date.now() + 8 * 3600 * 1000
   const identity: PublicOAuthIdentity = {
-    issuer: 'tianquan-session',
+    issuer: TIANQUAN_SESSION_ISSUER,
     subject,
     tenantId,
     clientId: 'tianshu-web',
@@ -129,7 +130,7 @@ async function loadTianquanSessionAuthorization(
     accessExpiresAt: expiresAt,
   }
   const snapshot: PermissionSnapshot = {
-    issuer: 'tianquan-session',
+    issuer: TIANQUAN_SESSION_ISSUER,
     subject,
     catalogScope: {
       catalogScopeId: tenantId,

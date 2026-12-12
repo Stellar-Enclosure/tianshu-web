@@ -1,5 +1,6 @@
 import {ApiError, createHttpClient, PublicOAuthError} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {gatewayAuth} from '../auth/gatewayAuth'
+import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import type {PermissionSnapshot, PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import type {PageResultRecord, ResultEnvelope} from './types'
 
@@ -37,7 +38,7 @@ function tianquanApiBaseUrl(): string {
 }
 
 function isTianquanSession(): boolean {
-  return permissionContext?.snapshot.issuer === 'tianquan-session'
+  return permissionContext?.snapshot.issuer === TIANQUAN_SESSION_ISSUER
 }
 
 let unauthorizedHandler: UnauthorizedHandler = () => {}
