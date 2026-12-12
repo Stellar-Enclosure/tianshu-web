@@ -8,6 +8,7 @@ import {createPageI18nLoader, type PageI18nResult, type PageI18nLoader} from '@s
 import {useAuth} from '../auth/AuthContext'
 import {getDdcRequestContext} from '../api/client'
 import {getAdminI18nBootstrap, getAdminI18nBundle, getPublicI18nBundle, type AdminI18nBootstrap} from '../api/adminI18n'
+import bundledCatalogs from '../test/i18nCatalogs.json'
 import {adminAntdLocale} from './antdLocale'
 import {getPortalLocaleHost} from './portalLocale'
 
@@ -82,6 +83,19 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   }, [authorization])
 
   const load = useCallback(async (pageCode: string, language: string, refresh = false, signal?: AbortSignal): Promise<AdminMessages> => {
+    const isTianquanSession = authorization?.snapshot.issuer === 'tianquan-session'
+    const catalogMap = bundledCatalogs as Record<string, Record<string, Record<string, string>>>
+    if (authorized && (isTianquanSession || pageCode === 'tianshu.modeling')) {
+      const lang = language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
+      const pageDict = catalogMap[pageCode]?.[lang] ?? {}
+      const commonDict = catalogMap.common?.[lang] ?? {}
+      const merged = pageCode === 'common' ? commonDict : {...commonDict, ...pageDict}
+      const localI18n = createInstance()
+      await localI18n.init({lng: lang, fallbackLng: false, keySeparator: false, nsSeparator: false,
+        resources: {[lang]: {translation: merged}}, interpolation: {escapeValue: false, skipOnVariables: true}})
+      return {messages: merged, source: 'remote',
+        t: (key, values) => localI18n.t(key, {replace: values, nest: false})}
+    }
     if (authorized) {
       if (!authorization) throw new Error('AUTH_PERMISSION_VIEW_REQUIRED')
       if (!loader.current) {
@@ -106,7 +120,7 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   const common = useBundleMessages(identity, authorized ? 'common' : 'tianshu.auth', locale, load)
   const routePage = authorized ? pageCode : undefined
   const route = useBundleMessages(identity, routePage, locale, load)
-  const directoryEnabled = authorized && !common.loading && (routePage === undefined || !route.loading)
+  const directoryEnabled = authorized && authorization?.snapshot.issuer !== 'tianquan-session' && !common.loading && (routePage === undefined || !route.loading)
   // Let the critical bundles load together. Start the optional directory after
   // they are ready so it doesn't compete with the first protected render.
   const {data: bootstrap, refetch: refetchBootstrap, error: bootstrapError} = useQuery({

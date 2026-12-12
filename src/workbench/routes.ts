@@ -15,7 +15,7 @@ export interface TianshuRouteDefinition {
   readonly menuResourceKey?: string
   readonly navLabelKey?: string
   readonly defaultLabel: string
-  readonly groupKey?: 'runtime' | 'configuration' | 'metadata' | 'ai-resources' | 'si-resources'
+  readonly groupKey?: 'runtime' | 'configuration' | 'metadata' | 'modeling' | 'ai-resources' | 'si-resources'
   readonly groupLabelKey?: string
   readonly defaultGroupLabel?: string
   readonly identityParams?: readonly string[]
@@ -30,6 +30,7 @@ const GROUP_LABELS: Readonly<
   runtime: { labelKey: 'nav.runtime', fallback: 'Runtime' },
   configuration: { labelKey: 'nav.configuration', fallback: 'Configuration' },
   metadata: { labelKey: 'nav.metadata', fallback: 'Metadata' },
+  modeling: { labelKey: 'nav.enterpriseModeling', fallback: 'Enterprise Modeling Master Data' },
 }
 
 export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
@@ -245,6 +246,73 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     pageResourceKey: 'tianshu.page.siEditor',
     defaultLabel: 'SI atomic resource editor',
     identityParams: ['id'],
+  },
+  // Enterprise Modeling Master Data
+  {
+    pageId: 'tianshu.page.modeling.currencies',
+    pattern: '/modeling/currencies',
+    pageResourceKey: 'tianshu.page.modeling.currencies',
+    menuResourceKey: 'tianshu.menu.modeling.currencies',
+    navLabelKey: 'nav.modelingCurrencies',
+    defaultLabel: 'Currencies',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
+  },
+  {
+    pageId: 'tianshu.page.modeling.exchangeRates',
+    pattern: '/modeling/exchange-rates',
+    pageResourceKey: 'tianshu.page.modeling.exchangeRates',
+    menuResourceKey: 'tianshu.menu.modeling.exchangeRates',
+    navLabelKey: 'nav.modelingExchangeRates',
+    defaultLabel: 'Exchange rates',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
+  },
+  {
+    pageId: 'tianshu.page.modeling.functionTypes',
+    pattern: '/modeling/function-types',
+    pageResourceKey: 'tianshu.page.modeling.functionTypes',
+    menuResourceKey: 'tianshu.menu.modeling.functionTypes',
+    navLabelKey: 'nav.modelingFunctionTypes',
+    defaultLabel: 'Function types',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
+  },
+  {
+    pageId: 'tianshu.page.modeling.adminRegions',
+    pattern: '/modeling/admin-regions',
+    pageResourceKey: 'tianshu.page.modeling.adminRegions',
+    menuResourceKey: 'tianshu.menu.modeling.adminRegions',
+    navLabelKey: 'nav.modelingAdminRegions',
+    defaultLabel: 'Administrative regions',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
+  },
+  {
+    pageId: 'tianshu.page.modeling.taxIdTypes',
+    pattern: '/modeling/tax-id-types',
+    pageResourceKey: 'tianshu.page.modeling.taxIdTypes',
+    menuResourceKey: 'tianshu.menu.modeling.taxIdTypes',
+    navLabelKey: 'nav.modelingTaxIdTypes',
+    defaultLabel: 'Registration & tax IDs',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
+  },
+  {
+    pageId: 'tianshu.page.modeling.industries',
+    pattern: '/modeling/industries',
+    pageResourceKey: 'tianshu.page.modeling.industries',
+    menuResourceKey: 'tianshu.menu.modeling.industries',
+    navLabelKey: 'nav.modelingIndustries',
+    defaultLabel: 'Industries',
+    groupKey: 'modeling',
+    groupLabelKey: GROUP_LABELS.modeling.labelKey,
+    defaultGroupLabel: GROUP_LABELS.modeling.fallback,
   },
 ] as const
 

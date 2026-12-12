@@ -36,6 +36,14 @@ import SiCatalogPage from './pages/SiCatalogPage'
 import SiEnvMatrixPage from './pages/SiEnvMatrixPage'
 import SiResourceEditorPage from './pages/SiResourceEditorPage'
 import I18nPage from './pages/I18nPage'
+import {
+  AdminRegionsPage,
+  CurrenciesPage,
+  ExchangeRatesPage,
+  FunctionTypesPage,
+  IndustriesPage,
+  TaxIdTypesPage,
+} from './pages/modeling/EnterpriseModelingPages'
 import {AdminI18nProvider, PageLanguageBoundary, usePageMessages} from './i18n/AdminI18nProvider'
 import {buildTianshuCatalogPages, canAccessTianshuRoute, matchTianshuRoute} from './workbench/routes'
 
@@ -100,6 +108,12 @@ const businessChildren = [
   businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('metadata/i18n', 'tianshu.page.i18n', 'tianshu.i18n', <I18nPage />),
+  businessPage('modeling/currencies', 'tianshu.page.modeling.currencies', 'tianshu.modeling', <CurrenciesPage />),
+  businessPage('modeling/exchange-rates', 'tianshu.page.modeling.exchangeRates', 'tianshu.modeling', <ExchangeRatesPage />),
+  businessPage('modeling/function-types', 'tianshu.page.modeling.functionTypes', 'tianshu.modeling', <FunctionTypesPage />),
+  businessPage('modeling/admin-regions', 'tianshu.page.modeling.adminRegions', 'tianshu.modeling', <AdminRegionsPage />),
+  businessPage('modeling/tax-id-types', 'tianshu.page.modeling.taxIdTypes', 'tianshu.modeling', <TaxIdTypesPage />),
+  businessPage('modeling/industries', 'tianshu.page.modeling.industries', 'tianshu.modeling', <IndustriesPage />),
 ]
 
 function RouteI18nProvider({children}: {children: ReactNode}) {

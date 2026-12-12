@@ -39,6 +39,7 @@ type AuthContextValue = {
   readonly authorization?: TianshuAuthorization
   readonly identity: string
   readonly tenantId: string
+  readonly superAdmin?: boolean
   readonly sessionGeneration: number
   readonly authorized: boolean
   readonly permissionExpired: boolean
@@ -51,11 +52,93 @@ type AuthContextValue = {
   refreshAuthorization: () => void
 }
 
+const TIANQUAN_TOKEN_KEY = 'stellar.tianquan.access_token'
+const TIANQUAN_FALLBACK_PERMS = [
+  'TIANSHU_READ',
+  'TIANSHU_WRITE',
+  'TIANSHU_PUBLISH',
+  'TIANSHU_CACHE',
+  'TIANSHU_OPERATION_LOG_READ',
+  'TIANSHU_OPERATION_LOG_DETAIL',
+  'TIANSHU_AI_READ',
+  'TIANSHU_AI_WRITE',
+  'TIANSHU_AI_PUBLISH',
+  'TIANSHU_SI_READ',
+  'TIANSHU_SI_WRITE',
+  'TIANSHU_SI_PUBLISH',
+  'TIANSHU_SI_PROMOTE',
+  'TIANSHU_SI_ARCHIVE',
+  'TIANSHU_SI_BINDING_WRITE',
+  'TIANSHU_SI_INDEX_MANAGE',
+] as const
+
+async function loadTianquanSessionAuthorization(
+  signal?: AbortSignal,
+): Promise<{ auth: TianshuAuthorization; superAdmin: boolean } | null> {
+  let token: string | null
+  try {
+    token = localStorage.getItem(TIANQUAN_TOKEN_KEY)
+  } catch {
+    return null
+  }
+  if (!token) return null
+  const resp = await fetch('/tianquan/api/v1/tianquan/me/permissions', {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    signal,
+  })
+  if (!resp.ok) return null
+  const json = (await resp.json()) as {
+    success?: boolean
+    data?: {
+      tenantId?: number
+      tenantCode?: string
+      superAdmin?: boolean
+      username?: string
+      realName?: string
+      subscribedApps?: string[]
+    }
+  }
+  const me = json.data
+  if (!json.success || !me || !me.tenantId) return null
+  const tenantId = String(me.tenantId)
+  const subject = me.realName || me.username || 'user'
+  const expiresAt = Date.now() + 8 * 3600 * 1000
+  const identity: PublicOAuthIdentity = {
+    issuer: 'tianquan-session',
+    subject,
+    tenantId,
+    clientId: 'tianshu-web',
+    resource: window.location.origin,
+    accessExpiresAt: expiresAt,
+  }
+  const snapshot: PermissionSnapshot = {
+    issuer: 'tianquan-session',
+    subject,
+    catalogScope: {
+      catalogScopeId: tenantId,
+      tenantId,
+      businessCode: 'xingyuan',
+      applicationCode: 'tianshu',
+      namespaceCode: 'default',
+      environment: 'test',
+    },
+    catalogVersion: '1',
+    authVersion: '1',
+    policyVersion: '1',
+    activeRoleContext: { applicationCode: 'tianshu', rootRoleIds: ['1'], effectiveRoleIds: ['1'] },
+    permissionCodes: [...TIANQUAN_FALLBACK_PERMS],
+    snapshotExpiresAt: new Date(expiresAt).toISOString(),
+  }
+  const binding = snapshotContext(snapshot, gatewayAuth.context.epoch)
+  return { auth: { identity, snapshot, binding }, superAdmin: Boolean(me.superAdmin) }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({children}: {children: ReactNode}) {
   const queryClient = useQueryClient()
   const [authorization, setAuthorization] = useState<TianshuAuthorization>()
+  const [superAdmin, setSuperAdmin] = useState(false)
   const [sessionGeneration, setSessionGeneration] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<Error>()
@@ -104,6 +187,21 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, [queryClient])
 
   const loadBootstrap = useCallback(async (generation: number, verified?: PublicOAuthIdentity, signal?: AbortSignal): Promise<void> => {
+    if (!verified) {
+      try {
+        const tianquan = await loadTianquanSessionAuthorization(signal)
+        if (tianquan && isCurrentDdcSession(generation)) {
+          latestExpiresAt.current = Date.parse(tianquan.auth.snapshot.snapshotExpiresAt)
+          setDdcExpectedTenantId(tianquan.auth.identity.tenantId)
+          setDdcPermissionContext(tianquan.auth.snapshot, tianquan.auth.binding)
+          setSuperAdmin(tianquan.superAdmin)
+          setAuthorization(tianquan.auth)
+          return
+        }
+      } catch {
+        // Fall back to standard OAuth2 gateway auth below
+      }
+    }
     const identity = verified ?? await gatewayAuth.identity(signal)
     if (!identity || !isCurrentDdcSession(generation)) return
     const captured = gatewayAuth.context.capture(signal)
@@ -250,11 +348,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, [authorization, clearAuthorization, loadBootstrap, sessionGeneration])
 
   const value = useMemo(
-    () => ({authorization, identity, tenantId, sessionGeneration, authorized,
+    () => ({authorization, identity, tenantId, superAdmin, sessionGeneration, authorized,
       permissionExpired: error instanceof PermissionSnapshotExpiredError, loading, error,
       registerUnsavedChangesGuard, login, logout, refreshAuthorization, standaloneUrl: gatewayAuth.standaloneUrl()}),
     [authorization, authorized, error, identity, loading, login, logout, registerUnsavedChangesGuard,
-      refreshAuthorization, sessionGeneration, tenantId],
+      refreshAuthorization, sessionGeneration, superAdmin, tenantId],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

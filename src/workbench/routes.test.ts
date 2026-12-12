@@ -95,12 +95,18 @@ const SPEC_TIANSHU_PATTERNS = [
   '/si/resources/:id',
   '/metadata/resources',
   '/metadata/i18n',
+  '/modeling/currencies',
+  '/modeling/exchange-rates',
+  '/modeling/function-types',
+  '/modeling/admin-regions',
+  '/modeling/tax-id-types',
+  '/modeling/industries',
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 20 administration templates and excludes login/oauth callbacks', () => {
+  it('registers all 26 administration templates and excludes login/oauth callbacks', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(20)
+    expect(patterns).toHaveLength(26)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
     expect(patterns.some((pattern) => pattern.includes('oidc/callback'))).toBe(false)
@@ -138,8 +144,8 @@ describe('tianshu workbench routes', () => {
     const fullSnapshot = permissionSnapshot('1001')
     const fullEvaluator = evaluatorFor(fullSnapshot)
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
-    expect(allPages).toHaveLength(19)
-    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(16)
+    expect(allPages).toHaveLength(25)
+    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(22)
     expect(allPages.find((page) => page.pattern === '/si/resources/new')?.groupKey).toBeUndefined()
 
     const readOnlySnapshot = {

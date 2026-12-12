@@ -3,14 +3,20 @@ import {resources} from '../permissions/resources'
 import {
   ApartmentOutlined,
   AppstoreOutlined,
+  AuditOutlined,
+  BankOutlined,
   CloudOutlined,
   ClusterOutlined,
   DatabaseOutlined,
   DeploymentUnitOutlined,
+  DollarOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   LinkOutlined,
   LogoutOutlined,
   PartitionOutlined,
+  SwapOutlined,
+  TagsOutlined,
 } from '@ant-design/icons'
 import { Badge, Space } from 'antd'
 import {useMemo} from 'react'
@@ -57,6 +63,14 @@ const navigation: readonly EnterpriseNavigationItem[] = [
     { key: 'apps', label: 'nav.apps', path: '/apps', icon: <AppstoreOutlined /> },
     { key: 'namespaces', label: 'nav.namespaces', path: '/namespaces', icon: <ApartmentOutlined /> },
     { key: 'bindings', label: 'nav.bindings', path: '/bindings', icon: <LinkOutlined /> },
+  ] },
+  { key: 'modeling', label: 'nav.enterpriseModeling', icon: <BankOutlined />, children: [
+    { key: 'modeling-currencies', label: 'nav.modelingCurrencies', path: '/modeling/currencies', icon: <DollarOutlined /> },
+    { key: 'modeling-exchange-rates', label: 'nav.modelingExchangeRates', path: '/modeling/exchange-rates', icon: <SwapOutlined /> },
+    { key: 'modeling-function-types', label: 'nav.modelingFunctionTypes', path: '/modeling/function-types', icon: <TagsOutlined /> },
+    { key: 'modeling-admin-regions', label: 'nav.modelingAdminRegions', path: '/modeling/admin-regions', icon: <GlobalOutlined /> },
+    { key: 'modeling-tax-id-types', label: 'nav.modelingTaxIdTypes', path: '/modeling/tax-id-types', icon: <AuditOutlined /> },
+    { key: 'modeling-industries', label: 'nav.modelingIndustries', path: '/modeling/industries', icon: <ApartmentOutlined /> },
   ] },
 ]
 
