@@ -154,10 +154,19 @@ export async function modelingRequest<T>(
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = (() => {
     try {
-      return localStorage.getItem(TOKEN_STORAGE_KEY)
+      const direct = localStorage.getItem(TOKEN_STORAGE_KEY)
+      if (direct) return direct
     } catch {
-      return null
+      // Ignore storage access restrictions
     }
+    try {
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        return window.parent.localStorage.getItem(TOKEN_STORAGE_KEY)
+      }
+    } catch {
+      // Ignore cross-origin parent access
+    }
+    return null
   })()
   if (token) {
     headers.Authorization = `Bearer ${token}`

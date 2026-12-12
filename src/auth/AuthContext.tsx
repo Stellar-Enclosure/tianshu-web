@@ -63,6 +63,9 @@ const TIANQUAN_FALLBACK_PERMS = [
   'TIANSHU_AI_READ',
   'TIANSHU_AI_WRITE',
   'TIANSHU_AI_PUBLISH',
+  'TIANSHU_NAMESPACE_TEMPLATE_SYSTEM',
+  'TIANSHU_NAMESPACE_TEMPLATE_PERSONAL',
+  'TIANSHU_NAMESPACE_EXPORT',
   'TIANSHU_SI_READ',
   'TIANSHU_SI_WRITE',
   'TIANSHU_SI_PUBLISH',
@@ -72,15 +75,27 @@ const TIANQUAN_FALLBACK_PERMS = [
   'TIANSHU_SI_INDEX_MANAGE',
 ] as const
 
+function readTianquanToken(): string | null {
+  try {
+    const direct = localStorage.getItem(TIANQUAN_TOKEN_KEY)
+    if (direct) return direct
+  } catch {
+    // Ignore storage access restrictions
+  }
+  try {
+    if (window.parent && window.parent !== window) {
+      return window.parent.localStorage.getItem(TIANQUAN_TOKEN_KEY)
+    }
+  } catch {
+    // Ignore cross-origin parent access
+  }
+  return null
+}
+
 async function loadTianquanSessionAuthorization(
   signal?: AbortSignal,
 ): Promise<{ auth: TianshuAuthorization; superAdmin: boolean } | null> {
-  let token: string | null
-  try {
-    token = localStorage.getItem(TIANQUAN_TOKEN_KEY)
-  } catch {
-    return null
-  }
+  const token = readTianquanToken()
   if (!token) return null
   const resp = await fetch('/tianquan/api/v1/tianquan/me/permissions', {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -100,6 +115,8 @@ async function loadTianquanSessionAuthorization(
   }
   const me = json.data
   if (!json.success || !me || !me.tenantId) return null
+  const canEnterTianshu = Boolean(me.superAdmin) || (me.subscribedApps ?? []).includes('tianshu')
+  if (!canEnterTianshu) return null
   const tenantId = String(me.tenantId)
   const subject = me.realName || me.username || 'user'
   const expiresAt = Date.now() + 8 * 3600 * 1000

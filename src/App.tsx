@@ -139,7 +139,8 @@ const routes = [
       </AuthProvider>
     ),
     children: [
-      {index: true, element: <Navigate to="/registry" replace />},
+      {index: true, element: <Navigate to="/modeling/currencies" replace />},
+      {path: 'workbench', element: <Navigate to="/modeling/currencies" replace />},
       ...businessChildren,
     ],
   },
@@ -330,14 +331,15 @@ export default function App() {
               }
               return {ok: true}
             }
-            const matched = matchTianshuRoute(presentation.target.path)
+            const targetPath = presentation.target.path === '/workbench' ? '/modeling/currencies' : presentation.target.path
+            const matched = matchTianshuRoute(targetPath)
             if (!matched) {
               return {ok: false, code: 'NOT_FOUND'}
             }
             if (!authorized || !canAccessTianshuRoute(permission, matched.route)) {
               return {ok: false, code: 'DENIED'}
             }
-            await navigateFromHost(`${presentation.target.path}${presentation.target.search}`)
+            await navigateFromHost(`${targetPath}${presentation.target.search}`)
             return {ok: true}
           },
           requestNavRef,

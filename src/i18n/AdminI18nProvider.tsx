@@ -108,14 +108,26 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
         env: catalogScope.environment, appCode: catalogScope.applicationCode, catalogScopeId: catalogScope.catalogScopeId,
         catalogActivationVersion: catalogVersion, pageCode, locale: language}, {refresh, signal})
     }
-    const bundle = await getPublicI18nBundle(language, signal)
-    if (!current() || bundle.pageCode !== 'tianshu.auth' || bundle.locale !== language
-      || !bundle.messages || Object.values(bundle.messages).some(value => typeof value !== 'string')) throw new Error('TIANSHU_UI_I18N_UNAVAILABLE')
-    const publicI18n = createInstance()
-    await publicI18n.init({lng: language, fallbackLng: false, keySeparator: false, nsSeparator: false,
-      resources: {[language]: {translation: bundle.messages}}, interpolation: {escapeValue: false, skipOnVariables: true}})
-    return {messages: bundle.messages, source: 'remote',
-      t: (key, values) => current() ? publicI18n.t(key, {replace: values, nest: false}) : key}
+    try {
+      const bundle = await getPublicI18nBundle(language, signal)
+      if (!current() || bundle.pageCode !== 'tianshu.auth' || bundle.locale !== language
+        || !bundle.messages || Object.values(bundle.messages).some(value => typeof value !== 'string')) throw new Error('TIANSHU_UI_I18N_UNAVAILABLE')
+      const publicI18n = createInstance()
+      await publicI18n.init({lng: language, fallbackLng: false, keySeparator: false, nsSeparator: false,
+        resources: {[language]: {translation: bundle.messages}}, interpolation: {escapeValue: false, skipOnVariables: true}})
+      return {messages: bundle.messages, source: 'remote',
+        t: (key, values) => current() ? publicI18n.t(key, {replace: values, nest: false}) : key}
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err
+      const lang = language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
+      const fallbackMessages = catalogMap['tianshu.auth']?.[lang] ?? catalogMap.common?.[lang] ?? {}
+      if (Object.keys(fallbackMessages).length === 0) throw err
+      const fallbackI18n = createInstance()
+      await fallbackI18n.init({lng: lang, fallbackLng: false, keySeparator: false, nsSeparator: false,
+        resources: {[lang]: {translation: fallbackMessages}}, interpolation: {escapeValue: false, skipOnVariables: true}})
+      return {messages: fallbackMessages, source: 'remote',
+        t: (key, values) => current() ? fallbackI18n.t(key, {replace: values, nest: false}) : key}
+    }
   }, [authorized, authorization, loader, current])
   const common = useBundleMessages(identity, authorized ? 'common' : 'tianshu.auth', locale, load)
   const routePage = authorized ? pageCode : undefined

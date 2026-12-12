@@ -35,7 +35,7 @@ export function FieldCatalogProvider({children}: {children: ReactNode}) {
     queryKey: ['tianshu-field-catalog', authorization?.binding],
     queryFn: ({signal}) => loadFieldCatalog(fieldReferences.map(reference => reference.key), query =>
       ddcApi<BackendFieldCatalog>(`/api/v1/authorization/field-catalog?${query}`, {signal})),
-    enabled: !!authorization,
+    enabled: !!authorization && authorization.snapshot.issuer !== 'tianquan-session',
     staleTime: 30_000,
     retry: false,
   })
