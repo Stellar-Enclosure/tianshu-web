@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
-import { Alert, Button, Space, Table, Tag, Typography } from 'antd'
-import type { TableColumnsType } from 'antd'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { Alert, Button, Space, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { ddcPageApi } from '../api/client'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
@@ -88,21 +87,32 @@ export default function InstancesPage() {
   }
 
   const rows = observations ?? []
-  const columns: TableColumnsType<DdcWorkloadObservation> = [
+  const columns: readonly WorkspaceTableColumn<DdcWorkloadObservation>[] = [
     {
       title: t('fields.target'),
       dataIndex: 'targetBindingId',
       key: 'targetBindingId',
+      fieldType: 'text',
       render: (value: string) => <Typography.Text code copyable={{ text: value }}>{value}</Typography.Text>,
     },
     {
       title: t('fields.location'),
       key: 'location',
+      fieldType: 'text',
+      sortValue: (row) => `${row.clusterId} / ${row.k8sNamespace}`,
+      filterValue: (row) => `${row.clusterId} / ${row.k8sNamespace}`,
       render: (_: unknown, row) => `${row.clusterId} / ${row.k8sNamespace}`,
     },
     {
       title: t('common.status'),
       key: 'status',
+      fieldType: 'enum',
+      sortValue: (row) => observationStatus(row, observedClock),
+      filterValue: (row) => observationStatus(row, observedClock),
+      filterOptions: (['FRESH', 'STALE', 'UNKNOWN'] as const).map((status) => ({
+        label: t(`status.${status}`),
+        value: status,
+      })),
       render: (_: unknown, row) => {
         const status = observationStatus(row, observedClock)
         return (
@@ -116,6 +126,9 @@ export default function InstancesPage() {
     {
       title: t('fields.desiredReplicas'),
       key: 'desiredReplicas',
+      fieldType: 'number',
+      sortValue: (row) => (observationStatus(row, observedClock) === 'FRESH' ? row.desiredReplicas : null),
+      filterValue: (row) => (observationStatus(row, observedClock) === 'FRESH' ? row.desiredReplicas : null),
       render: (_: unknown, row) => observationStatus(row, observedClock) === 'FRESH'
         ? row.desiredReplicas ?? '—'
         : '—',
@@ -123,6 +136,8 @@ export default function InstancesPage() {
     {
       title: t('fields.pods'),
       key: 'pods',
+      fieldType: 'text',
+      filterValue: (row) => (row.pods ?? []).map((pod) => pod.podName),
       render: (_: unknown, row) => {
         if (observationStatus(row, observedClock) !== 'FRESH' || !row.pods?.length) return '—'
         return (
@@ -141,18 +156,20 @@ export default function InstancesPage() {
       title: t('fields.observedAt'),
       dataIndex: 'observedAt',
       key: 'observedAt',
+      fieldType: 'datetime',
       render: (value?: string | null) => formatTime(value, locale),
     },
     {
       title: t('fields.validUntil'),
       dataIndex: 'validUntil',
       key: 'validUntil',
+      fieldType: 'datetime',
       render: (value?: string | null) => formatTime(value, locale),
     },
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -161,6 +178,7 @@ export default function InstancesPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <>
             <Space wrap>
@@ -184,43 +202,46 @@ export default function InstancesPage() {
             )}
           </>
         )}
-        toolbar={(
+        actions={(
           <Button disabled={submitted === null} loading={instancesQuery.isFetching} onClick={() => { void instancesQuery.refetch() }}>
             {t('actions.refreshPage')}
           </Button>
         )}
         pageState={{ loading: false, error: undefined, empty: false }}
         table={submitted === null ? (
-          <Typography.Text type="secondary">{t('empty.selectScope')}</Typography.Text>
+          <WorkspaceTable<DdcWorkloadObservation>
+            rowKey="targetBindingId"
+            columns={columns}
+            dataSource={[]}
+            locale={{ emptyText: t('empty.selectScope') }}
+          />
         ) : (
           <PageState
             loading={instancesQuery.isPending && !instancesQuery.error}
             error={instancesQuery.error}
-            empty={rows.length === 0}
+            empty={false}
             emptyDescription={t('empty.instances')}
             showPartial={instancesQuery.data !== undefined}
             onRetry={() => { void instancesQuery.refetch() }}
           >
-            <Table<DdcWorkloadObservation>
+            <WorkspaceTable<DdcWorkloadObservation>
               rowKey="targetBindingId"
               columns={columns}
               dataSource={rows}
               loading={instancesQuery.isFetching}
-              size="small"
-              scroll={{ x: 'max-content' }}
-              pagination={false}
+              locale={{ emptyText: t('empty.instances') }}
             />
           </PageState>
         )}
-        pagination={submitted !== null ? {
+        pagination={{
           mode: 'page',
           current: instancesQuery.data?.page.pageNo ?? pageState.page.pageNo,
           pageSize: instancesQuery.data?.page.pageSize ?? pageState.page.pageSize,
-          total: instancesQuery.data?.page.total ?? 0,
+          total: submitted !== null ? (instancesQuery.data?.page.total ?? 0) : 0,
           showSizeChanger: true,
           pageSizeOptions: [10, 20, 50],
           onChange: pageState.onTableChange,
-        } : undefined}
+        }}
         footer={submitted !== null && instancesQuery.data ? t('common.total', { total: instancesQuery.data.page.total }) : undefined}
       />
     </div>

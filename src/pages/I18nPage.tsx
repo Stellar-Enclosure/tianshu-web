@@ -1,11 +1,10 @@
 import {CatalogTargetInputs, currentCatalogTarget} from '../components/scope/CatalogTargetInputs'
-import {useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useDdcPermission} from '../permissions/access'
 import {useAdminI18n, usePageMessages} from '../i18n/AdminI18nProvider'
 import {formatAdminError} from '../i18n/errors'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Space, Table, Tag, Typography } from 'antd'
-import type { TableColumnsType } from 'antd'
+import { Alert, App, Button, Space, Tag, Typography } from 'antd'
 import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ddcI18nQueryKeys, pageI18nPages, type DdcI18nPageSummary, type DdcCatalogTarget } from '../api/i18n'
@@ -38,6 +37,7 @@ function I18nPageContent() {
   }))
   const [submittedScope, setSubmittedScope] = useState(scope)
   const [pageNo, setPageNo] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [selectedPage, setSelectedPage] = useState<string | null>(() => searchParams.has('sourcePage') ? 'new' : null)
   const leaveGuard = useRef<() => Promise<boolean>>(async () => true)
   const onGuardChange = useCallback((guard: () => Promise<boolean>) => { leaveGuard.current = guard }, [])
@@ -51,7 +51,7 @@ function I18nPageContent() {
     onError: (error) => message.error(formatAdminError(error, t)),
   })
   const completeScope = scopeIsComplete(submittedScope)
-  const params = {bizCode: submittedScope.bizCode, namespaceCode: submittedScope.namespaceCode, env: submittedScope.env, appCode: submittedScope.appCode, pageNo, pageSize: 20}
+  const params = {bizCode: submittedScope.bizCode, namespaceCode: submittedScope.namespaceCode, env: submittedScope.env, appCode: submittedScope.appCode, pageNo, pageSize}
   const pagesQuery = useQuery({
     queryKey: completeScope ? ddcI18nQueryKeys.pages(params) : [...ddcI18nQueryKeys.all(), 'scope-required'],
     queryFn: ({ signal }) => pageI18nPages(params, { signal }),
@@ -61,23 +61,53 @@ function I18nPageContent() {
     if (id === selectedPage || !(await leaveGuard.current())) return
     setSelectedPage(id)
   }
-  const columns: TableColumnsType<DdcI18nPageSummary> = [
-    { title: t('fields.pageCode'), dataIndex: 'pageCode', key: 'pageCode', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
-    { title: t('fields.name'), dataIndex: 'name', key: 'name' },
-    { title: t('fields.defaultLocale'), dataIndex: 'defaultLocale', key: 'defaultLocale' },
-    { title: t('fields.publishedVersion'), key: 'publishedVersion', render: (_, row) => row.publishedVersion === null
-      ? <Tag>{t('status.unpublished')}</Tag> : <Tag color="green">{t('status.version', {version: row.publishedVersion})}</Tag> },
-    { title: t('common.actions'), key: 'actions', render: (_, row) => <Button onClick={() => void selectPage(row.id)}
-      aria-label={t('actions.editPage', { pageCode: row.pageCode })}>{t('common.edit')}</Button> },
+  const columns: readonly WorkspaceTableColumn<DdcI18nPageSummary>[] = [
+    { title: t('fields.pageCode'), dataIndex: 'pageCode', key: 'pageCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.name'), dataIndex: 'name', key: 'name', fieldType: 'text' },
+    { title: t('fields.defaultLocale'), dataIndex: 'defaultLocale', key: 'defaultLocale', fieldType: 'enum' },
+    {
+      title: t('fields.publishedVersion'),
+      dataIndex: 'publishedVersion',
+      key: 'publishedVersion',
+      fieldType: 'text',
+      render: (_, row) => row.publishedVersion === null
+        ? <Tag>{t('status.unpublished')}</Tag> : <Tag color="green">{t('status.version', {version: row.publishedVersion})}</Tag>,
+    },
+    {
+      title: t('common.actions'),
+      key: 'actions',
+      isAction: true,
+      render: (_, row) => <Button size="small" onClick={() => void selectPage(row.id)}
+        aria-label={t('actions.editPage', { pageCode: row.pageCode })}>{t('common.edit')}</Button>,
+    },
   ]
 
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+    <div className="tianshu-list-page">
       {!embedded && <AdminPageHeader title={t('title')} description={t('description')} />}
-      <Card title={t('admin.title')}>
-        <Space direction="vertical">
-          <Typography.Text type="secondary">{t('admin.description')}</Typography.Text>
+      <WorkspaceList
+        ariaLabel={t('title')}
+        preserveTableOnEmpty
+        filters={(
           <Space wrap>
+            <ScopeSelects value={scope} onChange={next => setScope({...scope, ...next})} />
+            <CatalogTargetInputs value={scope} onChange={next => setScope({...scope, ...next})} />
+            <Button type="primary" disabled={!scopeIsComplete(scope)} onClick={() => {
+              void (async () => {
+                if (!(await leaveGuard.current())) return
+                setSelectedPage(null)
+                setSubmittedScope(scope)
+                setPageNo(1)
+              })()
+            }}>{t('actions.searchPages')}</Button>
+          </Space>
+        )}
+        actions={(
+          <Space wrap>
+            {completeScope && !pagesQuery.isError && (
+              <Button type="primary" disabled={!mayWrite || pagesQuery.isPending}
+                onClick={() => void selectPage('new')}>{t('actions.createPage')}</Button>
+            )}
             <Button disabled={!bootstrap} onClick={() => void (async () => {
               if (!bootstrap || !(await leaveGuard.current())) return
               setSelectedPage(null)
@@ -90,37 +120,50 @@ function I18nPageContent() {
                 if (await leaveGuard.current()) initialize.mutate()
               })()}>{t('admin.initialize')}</Button>
           </Space>
-        </Space>
-      </Card>
-      <Card title={t('scope.title')}>
-        <Space wrap>
-          <ScopeSelects value={scope} onChange={next => setScope({...scope, ...next})} />
-          <CatalogTargetInputs value={scope} onChange={next => setScope({...scope, ...next})} />
-          <Button type="primary" disabled={!scopeIsComplete(scope)} onClick={() => {
-            void (async () => {
-              if (!(await leaveGuard.current())) return
-              setSelectedPage(null)
-              setSubmittedScope(scope)
-              setPageNo(1)
-            })()
-          }}>{t('actions.searchPages')}</Button>
-        </Space>
-      </Card>
-      {!completeScope && <Alert type="info" showIcon title={t('scope.required')} />}
-      {completeScope && pagesQuery.isError && <Alert type="error" showIcon title={t('feedback.listFailed')}
-        description={formatAdminError(pagesQuery.error, t)} action={<Button aria-label={t('common.retry')} onClick={() => void pagesQuery.refetch()}>{t('common.retry')}</Button>} />}
-      {completeScope && !pagesQuery.isError && (
-        <Card title={t('list.title')} extra={<Button type="primary" disabled={!mayWrite || pagesQuery.isPending}
-          onClick={() => void selectPage('new')}>{t('actions.createPage')}</Button>}>
-          <Table<DdcI18nPageSummary> rowKey="id" columns={columns} dataSource={pagesQuery.data?.records ?? []}
-            loading={pagesQuery.isPending || pagesQuery.isFetching} locale={{ emptyText: t('empty.pages') }}
-            pagination={{ current: pageNo, pageSize: 20, total: pagesQuery.data?.page.total ?? 0,
-              showSizeChanger: false, showTotal: (total) => t('list.total', { total }), onChange: setPageNo }} />
-        </Card>
+        )}
+        pageState={{ loading: false, error: undefined, empty: false }}
+        table={
+          !completeScope ? (
+            <div style={{padding: 24}}>
+              <Alert type="info" showIcon title={t('scope.required')} />
+            </div>
+          ) : pagesQuery.isError ? (
+            <div style={{padding: 24}}>
+              <Alert type="error" showIcon title={t('feedback.listFailed')}
+                description={formatAdminError(pagesQuery.error, t)}
+                action={<Button aria-label={t('common.retry')} onClick={() => void pagesQuery.refetch()}>{t('common.retry')}</Button>} />
+            </div>
+          ) : (
+            <WorkspaceTable<DdcI18nPageSummary>
+              rowKey="id"
+              columns={columns}
+              dataSource={pagesQuery.data?.records ?? []}
+              loading={pagesQuery.isPending || pagesQuery.isFetching}
+              locale={{ emptyText: t('empty.pages') }}
+            />
+          )
+        }
+        pagination={completeScope && !pagesQuery.isError ? {
+          mode: 'page',
+          current: pageNo,
+          pageSize,
+          total: pagesQuery.data?.page.total ?? 0,
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50],
+          onChange: (nextPage, nextSize) => {
+            setPageNo(nextSize === pageSize ? nextPage : 1)
+            setPageSize(nextSize)
+          },
+        } : undefined}
+        footer={completeScope && !pagesQuery.isError && pagesQuery.data ? t('list.total', { total: pagesQuery.data.page.total }) : undefined}
+      />
+      {selectedPage && (
+        <div style={{ flex: '0 0 55%', minHeight: 0, overflowY: 'auto', marginTop: 12 }}>
+          <I18nPageEditor key={JSON.stringify([selectedPage, submittedScope])} pageId={selectedPage === 'new' ? null : selectedPage}
+            scope={submittedScope} initialPageCode={searchParams.get('sourcePage') ?? ''} onGuardChange={onGuardChange} onCreated={(page) => setSelectedPage(page.id)} />
+        </div>
       )}
-      {selectedPage && <I18nPageEditor key={JSON.stringify([selectedPage, submittedScope])} pageId={selectedPage === 'new' ? null : selectedPage}
-        scope={submittedScope} initialPageCode={searchParams.get('sourcePage') ?? ''} onGuardChange={onGuardChange} onCreated={(page) => setSelectedPage(page.id)} />}
-    </Space>
+    </div>
   )
 }
 

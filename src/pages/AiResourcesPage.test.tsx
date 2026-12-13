@@ -138,11 +138,12 @@ describe('AiResourcesPage', () => {
 
     await screen.findByText('当前范围暂无 Prompt 资源')
     fireEvent.click(await screen.findByRole('button', { name: '新建 Prompt' }))
-    fireEvent.change(screen.getByLabelText('资源键'), { target: { value: 'new-prompt' } })
-    fireEvent.change(screen.getByLabelText('显示名称'), { target: { value: 'New prompt' } })
-    fireEvent.change(screen.getByLabelText('描述'), { target: { value: 'description' } })
-    fireEvent.change(screen.getByLabelText('Prompt 正文'), { target: { value: '  原文  \n' } })
-    fireEvent.click(screen.getByRole('button', { name: '创建草稿' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('资源键'), { target: { value: 'new-prompt' } })
+    fireEvent.change(within(dialog).getByLabelText('显示名称'), { target: { value: 'New prompt' } })
+    fireEvent.change(within(dialog).getByLabelText('描述'), { target: { value: 'description' } })
+    fireEvent.change(within(dialog).getByLabelText('Prompt 正文'), { target: { value: '  原文  \n' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: '创建草稿' }))
 
     await waitFor(() => expect(aiApi.createAiResource).toHaveBeenCalledWith({
       scope,

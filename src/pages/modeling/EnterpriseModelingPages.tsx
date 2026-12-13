@@ -3,24 +3,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PlusOutlined, SyncOutlined } from '@ant-design/icons'
 import {
   Button,
-  Flex,
   Form,
   Input,
   InputNumber,
   Modal,
-  Pagination,
   Popconfirm,
   Segmented,
   Select,
   Space,
   Switch,
-  Table,
   Tag,
-  Tooltip,
   message,
 } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
-import { WorkspaceList } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  WorkspaceEllipsisText,
+  WorkspaceList,
+  WorkspaceTable,
+  type WorkspaceTableColumn,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useAuth } from '../../auth/AuthContext'
 import { usePageMessages } from '../../i18n/AdminI18nProvider'
 import {
@@ -45,24 +45,7 @@ function formatLocalTime(iso?: string | null): string {
 }
 
 function EllipsisCell({ value, mono }: { value?: string | null; mono?: boolean }) {
-  const text = value?.trim() || '-'
-  return (
-    <Tooltip title={text !== '-' ? text : undefined}>
-      <span
-        style={{
-          display: 'inline-block',
-          maxWidth: '100%',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          verticalAlign: 'bottom',
-          fontFamily: mono ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : undefined,
-        }}
-      >
-        {text}
-      </span>
-    </Tooltip>
-  )
+  return <WorkspaceEllipsisText value={value?.trim() || undefined} mono={mono} />
 }
 
 function ModelingScaffold<T extends { id: number }>({
@@ -86,7 +69,7 @@ function ModelingScaffold<T extends { id: number }>({
   showScopeSwitch: boolean
   filters: ReactNode
   onCreate: () => void
-  columns: ColumnsType<T>
+  columns: readonly WorkspaceTableColumn<T>[]
   data?: ModelingPageData<T>
   loading: boolean
   pageNo: number
@@ -117,62 +100,58 @@ function ModelingScaffold<T extends { id: number }>({
   const total = data?.page.total ?? 0
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="tianshu-list-page">
       {ctxHolder}
       <WorkspaceList
-        pageState={{ loading, empty: false, error: null }}
+        preserveTableOnEmpty
+        pageState={{ loading: false, empty: false, error: null }}
         filters={
-          <Flex justify="space-between" align="center" wrap gap={8}>
-            <Space wrap>
-              {showScopeSwitch && (
-                <Segmented<ModelingScope>
-                  value={scope}
-                  onChange={onScopeChange}
-                  options={[
-                    { value: 'TENANT', label: t('scope.tenant') },
-                    { value: 'PLATFORM', label: t('scope.platform') },
-                  ]}
-                />
-              )}
-              {filters}
-            </Space>
-            <Space>
-              {scope === 'TENANT' && (
-                <Button icon={<SyncOutlined />} loading={syncMut.isPending} onClick={() => syncMut.mutate()}>
-                  {t('action.syncBaseline')}
-                </Button>
-              )}
-              <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
-                {t('action.create')}
+          <Space wrap>
+            {showScopeSwitch && (
+              <Segmented<ModelingScope>
+                value={scope}
+                onChange={onScopeChange}
+                options={[
+                  { value: 'TENANT', label: t('scope.tenant') },
+                  { value: 'PLATFORM', label: t('scope.platform') },
+                ]}
+              />
+            )}
+            {filters}
+          </Space>
+        }
+        actions={
+          <Space>
+            {scope === 'TENANT' && (
+              <Button icon={<SyncOutlined />} loading={syncMut.isPending} onClick={() => syncMut.mutate()}>
+                {t('action.syncBaseline')}
               </Button>
-            </Space>
-          </Flex>
+            )}
+            <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+              {t('action.create')}
+            </Button>
+          </Space>
         }
         table={
-          <Table<T>
+          <WorkspaceTable<T>
             rowKey="id"
-            size="middle"
             loading={loading}
             dataSource={data?.records ?? []}
             columns={columns}
-            pagination={false}
-            scroll={{ x: 'max-content', y: 'calc(100vh - 280px)' }}
+            locale={{ emptyText: t('common.empty') }}
           />
         }
-        footer={
-          <Flex justify="flex-end" align="center" style={{ paddingTop: 10 }}>
-            <Pagination
-              current={pageNo}
-              pageSize={pageSize}
-              total={total}
-              showSizeChanger
-              showQuickJumper
-              pageSizeOptions={[10, 20, 50, 100]}
-              showTotal={(count) => t('pager.total', { total: count })}
-              onChange={onPageChange}
-            />
-          </Flex>
-        }
+        pagination={{
+          mode: 'page',
+          current: pageNo,
+          pageSize,
+          total,
+          showSizeChanger: true,
+          showQuickJumper: true,
+          pageSizeOptions: [10, 20, 50, 100],
+          onChange: onPageChange,
+        }}
+        footer={t('pager.total', { total })}
       />
     </div>
   )
@@ -236,36 +215,48 @@ export function CurrenciesPage() {
     { value: 'DISABLED', label: t('status.disabled') },
   ]
 
-  const columns: ColumnsType<CurrencyItem> = [
-    { title: t('col.code'), dataIndex: 'code', width: 100, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.name'), dataIndex: 'name', width: 140, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 170, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.symbol'), dataIndex: 'symbol', width: 90, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.decimalPlaces'), dataIndex: 'decimalPlaces', width: 95 },
+  const columns: readonly WorkspaceTableColumn<CurrencyItem>[] = [
+    { title: t('col.code'), dataIndex: 'code', width: 100, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.name'), dataIndex: 'name', width: 140, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 170, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.symbol'), dataIndex: 'symbol', width: 90, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.decimalPlaces'), dataIndex: 'decimalPlaces', width: 95, fieldType: 'number' },
     {
       title: t('col.isBase'),
       dataIndex: 'isBase',
       width: 90,
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('tag.yes'), value: true },
+        { label: t('tag.no'), value: false },
+      ],
       render: (v: boolean) => <Tag color={v ? 'blue' : 'default'}>{v ? t('tag.yes') : t('tag.no')}</Tag>,
     },
     {
       title: t('col.source'),
       dataIndex: 'isPreset',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('source.preset'), value: true },
+        { label: t('source.custom'), value: false },
+      ],
       render: (v: boolean) => <Tag color={v ? 'cyan' : 'purple'}>{v ? t('source.preset') : t('source.custom')}</Tag>,
     },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.note'), dataIndex: 'note', width: 200, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.note'), dataIndex: 'note', width: 200, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>
@@ -448,26 +439,28 @@ export function ExchangeRatesPage() {
     { value: 'DISABLED', label: t('status.disabled') },
   ]
 
-  const columns: ColumnsType<ExchangeRateItem> = [
-    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 110, render: (v: string) => <Tag color="geekblue">{v}</Tag> },
-    { title: t('col.rateType'), dataIndex: 'rateType', width: 115, render: (v: string) => <Tag>{rateTypeOptions.find((x) => x.value === v)?.label ?? v}</Tag> },
-    { title: t('col.sourceCurrency'), dataIndex: 'sourceCurrency', width: 95, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.targetCurrency'), dataIndex: 'targetCurrency', width: 95, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.rate'), dataIndex: 'rate', width: 130, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.effectiveDate'), dataIndex: 'effectiveDate', width: 120, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.expireDate'), dataIndex: 'expireDate', width: 120, render: (v: string) => <EllipsisCell value={v} mono /> },
+  const columns: readonly WorkspaceTableColumn<ExchangeRateItem>[] = [
+    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 110, fieldType: 'enum', render: (v: string) => <Tag color="geekblue">{v}</Tag> },
+    { title: t('col.rateType'), dataIndex: 'rateType', width: 115, fieldType: 'enum', filterOptions: rateTypeOptions, render: (v: string) => <Tag>{rateTypeOptions.find((x) => x.value === v)?.label ?? v}</Tag> },
+    { title: t('col.sourceCurrency'), dataIndex: 'sourceCurrency', width: 95, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.targetCurrency'), dataIndex: 'targetCurrency', width: 95, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.rate'), dataIndex: 'rate', width: 130, fieldType: 'number', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.effectiveDate'), dataIndex: 'effectiveDate', width: 120, fieldType: 'datetime', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.expireDate'), dataIndex: 'expireDate', width: 120, fieldType: 'datetime', render: (v: string) => <EllipsisCell value={v} mono /> },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.note'), dataIndex: 'note', width: 200, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.note'), dataIndex: 'note', width: 200, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>
@@ -646,29 +639,36 @@ export function FunctionTypesPage() {
     { value: 'DISABLED', label: t('status.disabled') },
   ]
 
-  const columns: ColumnsType<OrgFunctionTypeItem> = [
-    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 110, render: (v: string) => <Tag color="geekblue">{v}</Tag> },
-    { title: t('col.code'), dataIndex: 'code', width: 150, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.name'), dataIndex: 'name', width: 150, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.description'), dataIndex: 'description', width: 280, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.sortOrder'), dataIndex: 'sortOrder', width: 85 },
+  const columns: readonly WorkspaceTableColumn<OrgFunctionTypeItem>[] = [
+    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 110, fieldType: 'enum', render: (v: string) => <Tag color="geekblue">{v}</Tag> },
+    { title: t('col.code'), dataIndex: 'code', width: 150, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.name'), dataIndex: 'name', width: 150, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.description'), dataIndex: 'description', width: 280, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.sortOrder'), dataIndex: 'sortOrder', width: 85, fieldType: 'number' },
     {
       title: t('col.source'),
       dataIndex: 'isPreset',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('source.preset'), value: true },
+        { label: t('source.custom'), value: false },
+      ],
       render: (v: boolean) => <Tag color={v ? 'cyan' : 'purple'}>{v ? t('source.preset') : t('source.custom')}</Tag>,
     },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>
@@ -843,30 +843,34 @@ export function AdminRegionsPage() {
     { value: 'DISABLED', label: t('status.disabled') },
   ]
 
-  const columns: ColumnsType<AdminRegionItem> = [
-    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 100, render: (v: string) => <Tag color="geekblue">{v}</Tag> },
+  const columns: readonly WorkspaceTableColumn<AdminRegionItem>[] = [
+    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 100, fieldType: 'enum', render: (v: string) => <Tag color="geekblue">{v}</Tag> },
     {
       title: t('col.level'),
       dataIndex: 'levelNo',
       width: 115,
+      fieldType: 'enum',
+      filterOptions: levelOptions,
       render: (v: number) => <Tag color={v === 0 ? 'blue' : v === 1 ? 'cyan' : 'default'}>{levelOptions.find((x) => x.value === v)?.label ?? String(v)}</Tag>,
     },
-    { title: t('col.code'), dataIndex: 'code', width: 130, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.name'), dataIndex: 'name', width: 150, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 160, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.parent'), dataIndex: 'parentName', width: 140, render: (v: string) => <EllipsisCell value={v || t('tag.root')} /> },
-    { title: t('col.postalPrefix'), dataIndex: 'postalPrefix', width: 100, render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.code'), dataIndex: 'code', width: 130, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.name'), dataIndex: 'name', width: 150, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 160, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.parent'), dataIndex: 'parentName', width: 140, fieldType: 'text', render: (v: string) => <EllipsisCell value={v || t('tag.root')} /> },
+    { title: t('col.postalPrefix'), dataIndex: 'postalPrefix', width: 100, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>
@@ -1052,30 +1056,34 @@ export function TaxIdTypesPage() {
     { value: 'DISABLED', label: t('status.disabled') },
   ]
 
-  const columns: ColumnsType<TaxIdTypeItem> = [
-    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 105, render: (v: string) => <Tag color="geekblue">{v}</Tag> },
-    { title: t('col.code'), dataIndex: 'code', width: 140, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.name'), dataIndex: 'name', width: 200, render: (v: string) => <EllipsisCell value={v} /> },
+  const columns: readonly WorkspaceTableColumn<TaxIdTypeItem>[] = [
+    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 105, fieldType: 'enum', render: (v: string) => <Tag color="geekblue">{v}</Tag> },
+    { title: t('col.code'), dataIndex: 'code', width: 140, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.name'), dataIndex: 'name', width: 200, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
     {
       title: t('col.idCategory'),
       dataIndex: 'idCategory',
       width: 135,
+      fieldType: 'enum',
+      filterOptions: categoryOptions,
       render: (v: string) => <Tag color="blue">{categoryOptions.find((x) => x.value === v)?.label ?? v}</Tag>,
     },
-    { title: t('col.sampleValue'), dataIndex: 'sampleValue', width: 160, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.formatPattern'), dataIndex: 'formatPattern', width: 180, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.description'), dataIndex: 'description', width: 220, render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.sampleValue'), dataIndex: 'sampleValue', width: 160, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.formatPattern'), dataIndex: 'formatPattern', width: 180, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.description'), dataIndex: 'description', width: 220, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>
@@ -1259,25 +1267,38 @@ export function IndustriesPage() {
   const levelLabel = (lv: number) =>
     lv === 1 ? t('indLevel.1') : lv === 2 ? t('indLevel.2') : t('indLevel.3')
 
-  const columns: ColumnsType<IndustryItem> = [
-    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 105, render: (v: string) => <Tag color="geekblue">{v}</Tag> },
-    { title: t('col.standardName'), dataIndex: 'standardName', width: 130, render: (v: string) => <Tag color="purple">{v}</Tag> },
-    { title: t('col.code'), dataIndex: 'code', width: 120, render: (v: string) => <EllipsisCell value={v} mono /> },
-    { title: t('col.name'), dataIndex: 'name', width: 220, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 200, render: (v: string) => <EllipsisCell value={v} /> },
-    { title: t('col.parent'), dataIndex: 'parentName', width: 150, render: (v: string) => <EllipsisCell value={v || t('tag.root')} /> },
-    { title: t('col.level'), dataIndex: 'levelNo', width: 105, render: (v: number) => <Tag>{levelLabel(v)}</Tag> },
+  const columns: readonly WorkspaceTableColumn<IndustryItem>[] = [
+    { title: t('col.countryCode'), dataIndex: 'countryCode', width: 105, fieldType: 'enum', render: (v: string) => <Tag color="geekblue">{v}</Tag> },
+    { title: t('col.standardName'), dataIndex: 'standardName', width: 130, fieldType: 'text', render: (v: string) => <Tag color="purple">{v}</Tag> },
+    { title: t('col.code'), dataIndex: 'code', width: 120, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} mono /> },
+    { title: t('col.name'), dataIndex: 'name', width: 220, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.nameEn'), dataIndex: 'nameEn', width: 200, fieldType: 'text', render: (v: string) => <EllipsisCell value={v} /> },
+    { title: t('col.parent'), dataIndex: 'parentName', width: 150, fieldType: 'text', render: (v: string) => <EllipsisCell value={v || t('tag.root')} /> },
+    {
+      title: t('col.level'),
+      dataIndex: 'levelNo',
+      width: 105,
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('indLevel.1'), value: 1 },
+        { label: t('indLevel.2'), value: 2 },
+        { label: t('indLevel.3'), value: 3 },
+      ],
+      render: (v: number) => <Tag>{levelLabel(v)}</Tag>,
+    },
     {
       title: t('col.status'),
       dataIndex: 'status',
       width: 95,
+      fieldType: 'enum',
+      filterOptions: statusOptions,
       render: (v: string) => <Tag color={v === 'ACTIVE' ? 'success' : 'default'}>{v === 'ACTIVE' ? t('status.active') : t('status.disabled')}</Tag>,
     },
-    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
+    { title: t('col.updatedAt'), dataIndex: 'updatedAt', width: 170, fieldType: 'datetime', render: (v?: string | null) => <EllipsisCell value={formatLocalTime(v)} mono /> },
     {
       title: t('col.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       width: 120,
       render: (_, r) => (
         <Space size={4}>

@@ -1,5 +1,5 @@
 import {PermissionButton} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -9,16 +9,10 @@ import {
 import {
   App,
   Button,
-  Card,
-  Col,
-  Row,
   Space,
-  Statistic,
-  Table,
   Tag,
   Typography,
 } from 'antd'
-import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { ddcApi, ddcPageApi } from '../api/client'
 import { formatAdminError } from '../i18n/errors'
@@ -114,11 +108,12 @@ export default function CachePage() {
   const matched = rows.filter((row) => row.matched).length
   const mismatched = rows.length - matched
 
-  const columns: TableColumnsType<DdcCacheCheckRow> = [
+  const columns: readonly WorkspaceTableColumn<DdcCacheCheckRow>[] = [
     {
       title: t('fields.resourceName'),
       dataIndex: 'resourceName',
       key: 'resourceName',
+      fieldType: 'text',
       render: (value: string) => (
         <Typography.Text code>{value}</Typography.Text>
       ),
@@ -127,16 +122,22 @@ export default function CachePage() {
       title: t('fields.matched'),
       dataIndex: 'matched',
       key: 'matched',
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('status.matched'), value: true },
+        { label: t('status.mismatched'), value: false },
+      ],
       render: (value: boolean) => (
         <Tag color={value ? 'green' : 'red'}>{value ? t('status.matched') : t('status.mismatched')}</Tag>
       ),
     },
-    { title: t('fields.databaseVersion'), dataIndex: 'databaseVersion', key: 'databaseVersion' },
-    { title: t('fields.redisVersion'), dataIndex: 'redisVersion', key: 'redisVersion' },
+    { title: t('fields.databaseVersion'), dataIndex: 'databaseVersion', key: 'databaseVersion', fieldType: 'number' },
+    { title: t('fields.redisVersion'), dataIndex: 'redisVersion', key: 'redisVersion', fieldType: 'number' },
     {
       title: t('fields.databaseValue'),
       dataIndex: 'databaseValue',
       key: 'databaseValue',
+      fieldType: 'text',
       render: (value?: string) => (
         <Typography.Text code ellipsis style={{ maxWidth: 240 }}>
           {value ?? '—'}
@@ -147,6 +148,7 @@ export default function CachePage() {
       title: t('fields.redisValue'),
       dataIndex: 'redisValue',
       key: 'redisValue',
+      fieldType: 'text',
       render: (value?: string) => (
         <Typography.Text code ellipsis style={{ maxWidth: 240 }}>
           {value ?? '—'}
@@ -156,7 +158,7 @@ export default function CachePage() {
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -165,6 +167,7 @@ export default function CachePage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <Space wrap>
             <ScopeSelects value={draft} onChange={setDraft} />
@@ -177,7 +180,7 @@ export default function CachePage() {
             </Button>
           </Space>
         )}
-        toolbar={(
+        actions={(
           <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
             <PermissionButton resourceKey="tianshu.button.CachePage.cache"
               danger
@@ -187,53 +190,56 @@ export default function CachePage() {
               {t('actions.rebuild')}
             </PermissionButton>
             {submitted !== null && (
-              <Row gutter={[16, 16]}>
-                <Col xs={12}>
-                  <Card size="small">
-                    <Statistic title={t('stats.matched')} value={matched} />
-                  </Card>
-                </Col>
-                <Col xs={12}>
-                  <Card size="small">
-                    <Statistic title={t('stats.mismatched')} value={mismatched} />
-                  </Card>
-                </Col>
-              </Row>
+              <Space size="small">
+                <Tag color="green">
+                  <Space size={4}>
+                    <span>{t('stats.matched')}</span>
+                    <strong>{matched}</strong>
+                  </Space>
+                </Tag>
+                <Tag color={mismatched > 0 ? 'red' : 'default'}>
+                  <Space size={4}>
+                    <span>{t('stats.mismatched')}</span>
+                    <strong>{mismatched}</strong>
+                  </Space>
+                </Tag>
+              </Space>
             )}
           </Space>
         )}
         pageState={{ loading: false, error: undefined, empty: false }}
         table={submitted === null ? (
-          <Typography.Text type="secondary">
-            {t('empty.selectScope')}
-          </Typography.Text>
+          <WorkspaceTable<DdcCacheCheckRow>
+            rowKey={(row) => row.resourceName}
+            columns={columns}
+            dataSource={[]}
+            locale={{ emptyText: t('empty.selectScope') }}
+          />
         ) : (
           <PageState
             loading={checkQuery.isPending}
             error={checkQuery.error}
-            empty={rows.length === 0}
+            empty={false}
             onRetry={() => { void checkQuery.refetch() }}
           >
-            <Table<DdcCacheCheckRow>
+            <WorkspaceTable<DdcCacheCheckRow>
               rowKey={(row) => row.resourceName}
               columns={columns}
               dataSource={rows}
               loading={checkQuery.isFetching}
-              size="small"
-              scroll={{ x: 'max-content' }}
-              pagination={false}
+              locale={{ emptyText: t('common.empty') }}
             />
           </PageState>
         )}
-        pagination={submitted !== null ? {
+        pagination={{
           mode: 'page',
           current: checkQuery.data?.page.pageNo ?? pageState.page.pageNo,
           pageSize: checkQuery.data?.page.pageSize ?? pageState.page.pageSize,
-          total: checkQuery.data?.page.total ?? 0,
+          total: submitted !== null ? (checkQuery.data?.page.total ?? 0) : 0,
           showSizeChanger: true,
           pageSizeOptions: [10, 20, 50],
           onChange: pageState.onTableChange,
-        } : undefined}
+        }}
         footer={submitted !== null && checkQuery.data ? t('common.total', { total: checkQuery.data.page.total }) : undefined}
       />
     </div>

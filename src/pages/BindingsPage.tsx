@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -9,14 +9,12 @@ import {
 } from '@tanstack/react-query'
 import {
   App,
-  Button,
   Form,
   Input,
   Modal,
   Popconfirm,
   Space,
   Switch,
-  Table,
   Typography,
 } from 'antd'
 import { useState } from 'react'
@@ -163,8 +161,45 @@ export default function BindingsPage() {
     }
   }
 
+  const columns: readonly WorkspaceTableColumn<DdcNamespaceEnvAppBinding>[] = [
+    { title: t('fields.bizCode'), dataIndex: 'bizCode', key: 'bizCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.namespace'), dataIndex: 'namespaceCode', key: 'namespaceCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.env'), dataIndex: 'env', key: 'env', fieldType: 'text' },
+    { title: t('fields.app'), dataIndex: 'appCode', key: 'appCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.appName'), dataIndex: 'appName', key: 'appName', fieldType: 'text' },
+    {
+      title: t('common.enabled'),
+      dataIndex: 'enabled',
+      key: 'enabled',
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('common.enabled'), value: true },
+        { label: t('common.disabled'), value: false },
+      ],
+      render: (enabled: boolean) => <Switch checked={enabled} disabled />,
+    },
+    {
+      title: t('common.actions'),
+      key: 'actions',
+      isAction: true,
+      render: (_value: unknown, item: DdcNamespaceEnvAppBinding) => (
+        <Space>
+          <PermissionButton resourceKey="tianshu.button.BindingsPage.write" size="small" onClick={() => openEdit(item)}>{t('common.edit')}</PermissionButton>
+          <Popconfirm disabled={!mayMutate}
+            title={t('confirm.delete', { namespaceCode: item.namespaceCode, env: item.env, appCode: item.appCode })}
+            onConfirm={() => removeMutation.mutate(item)}
+          >
+            <PermissionButton resourceKey="tianshu.button.BindingsPage.write" size="small" danger loading={removeMutation.isPending && removeMutation.variables?.id === item.id}>
+              {t('common.delete')}
+            </PermissionButton>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ]
+
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -173,38 +208,45 @@ export default function BindingsPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
-        filters={(
-          <Space wrap>
+        preserveTableOnEmpty
+        search={{
+          items: [
             <Input
+              key="bizCode"
               aria-label={t('fields.bizCode')}
               placeholder={t('fields.bizCode')}
               value={draft.bizCode}
               onChange={(event) => setDraft({ ...draft, bizCode: event.target.value })}
-            />
+            />,
             <Input
+              key="namespaceCode"
               aria-label={t('fields.namespaceCode')}
               placeholder={t('fields.namespaceCode')}
               value={draft.namespaceCode}
               onChange={(event) => setDraft({ ...draft, namespaceCode: event.target.value })}
-            />
+            />,
             <Input
+              key="env"
               aria-label={t('fields.env')}
               placeholder={t('fields.env')}
               value={draft.env}
               onChange={(event) => setDraft({ ...draft, env: event.target.value })}
-            />
+            />,
             <Input
+              key="appCode"
               aria-label={t('fields.appCode')}
               placeholder={t('fields.appCode')}
               value={draft.appCode}
               onChange={(event) => setDraft({ ...draft, appCode: event.target.value })}
-              onPressEnter={applyFilter}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
-        toolbar={(
+            />,
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          loading: query.isFetching,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
+        actions={(
           <PermissionButton resourceKey="tianshu.button.BindingsPage.write" type="primary" onClick={openCreate}>
             {t('actions.create')}
           </PermissionButton>
@@ -214,41 +256,15 @@ export default function BindingsPage() {
           <PageState
             loading={query.isPending}
             error={query.error}
-            empty={(query.data?.records.length ?? 0) === 0}
+            empty={false}
             onRetry={() => { void query.refetch() }}
           >
-            <Table<DdcNamespaceEnvAppBinding>
+            <WorkspaceTable<DdcNamespaceEnvAppBinding>
               rowKey={(row) => row.id}
-              size="small"
-              scroll={{ x: 'max-content' }}
               loading={query.isFetching}
               dataSource={query.data?.records ?? []}
-              columns={[
-                { title: t('fields.bizCode'), dataIndex: 'bizCode', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
-                { title: t('fields.namespace'), dataIndex: 'namespaceCode', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
-                { title: t('fields.env'), dataIndex: 'env' },
-                { title: t('fields.app'), dataIndex: 'appCode', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
-                { title: t('fields.appName'), dataIndex: 'appName' },
-                { title: t('common.enabled'), dataIndex: 'enabled', render: (enabled: boolean) => <Switch checked={enabled} disabled /> },
-                {
-                  title: t('common.actions'),
-                  fixed: 'right' as const,
-                  render: (_value: unknown, item: DdcNamespaceEnvAppBinding) => (
-                    <Space>
-                      <PermissionButton resourceKey="tianshu.button.BindingsPage.write" size="small" onClick={() => openEdit(item)}>{t('common.edit')}</PermissionButton>
-                      <Popconfirm disabled={!mayMutate}
-                        title={t('confirm.delete', { namespaceCode: item.namespaceCode, env: item.env, appCode: item.appCode })}
-                        onConfirm={() => removeMutation.mutate(item)}
-                      >
-                        <PermissionButton resourceKey="tianshu.button.BindingsPage.write" size="small" danger loading={removeMutation.isPending && removeMutation.variables?.id === item.id}>
-                          {t('common.delete')}
-                        </PermissionButton>
-                      </Popconfirm>
-                    </Space>
-                  ),
-                },
-              ]}
-              pagination={false}
+              columns={columns}
+              locale={{ emptyText: t('common.empty') }}
             />
           </PageState>
         )}

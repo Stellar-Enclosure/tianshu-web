@@ -1,7 +1,6 @@
 import {useQuery} from '@tanstack/react-query'
-import {WorkspaceList, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {Alert, Button, DatePicker, Descriptions, Drawer, Grid, Input, InputNumber, Select, Space, Table, Typography} from 'antd'
-import type {TableColumnsType} from 'antd'
+import {WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {Alert, Button, DatePicker, Descriptions, Drawer, Grid, Input, InputNumber, Select, Typography} from 'antd'
 import type {Dayjs} from 'dayjs'
 import {Link} from 'react-router-dom'
 import {useRef, useState} from 'react'
@@ -17,8 +16,9 @@ import {usePageMessages} from '../i18n/AdminI18nProvider'
 import {formatTime} from '../lib/query'
 import {useDdcPermission} from '../permissions/access'
 
-const textFilters = [
-  ['actionCode', 96], ['actorId', 512], ['resourceType', 64], ['resourceId', 128],
+const primaryTextFilters = [['actorId', 512], ['actionCode', 96]] as const
+const secondaryTextFilters = [
+  ['resourceType', 64], ['resourceId', 128],
   ['bizCode', 128], ['namespaceCode', 128], ['env', 32], ['appCode', 128],
 ] as const
 
@@ -137,17 +137,52 @@ function OperationLogSession({identity, detailAllowed, publishAllowed}: {identit
     {key: 'details', label: t('detail.details'), children:
       <pre style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0}}>{JSON.stringify(value.details, null, 2)}</pre>},
   ]
-  const columns: TableColumnsType<OperationLogSummary> = [
-    {key: 'occurredAt', title: t('table.occurredAt'), render: (_, row) =>
-      <span title={row.occurredAt}>{formatTime(row.occurredAt, locale, timeZone)}</span>},
-    {key: 'actor', title: t('table.actor'), render: (_, row) => text(row.actorName || row.actorId)},
-    {dataIndex: 'actionCode', key: 'action', title: t('table.action')},
-    {key: 'resource', title: t('table.resource'), render: (_, row) => text([row.resourceType, row.resourceId].filter(Boolean).join(' / '))},
-    {dataIndex: 'sourceService', key: 'source', title: t('table.source')},
-    {key: 'phase', title: t('table.phase'), render: (_, row) => t('phase.' + row.phase)},
-    {key: 'outcome', title: t('table.outcome'), render: (_, row) => t('outcome.' + row.outcome)},
+  const columns: readonly WorkspaceTableColumn<OperationLogSummary>[] = [
+    {
+      dataIndex: 'occurredAt',
+      key: 'occurredAt',
+      title: t('table.occurredAt'),
+      fieldType: 'datetime',
+      render: (_, row) =>
+        <span title={row.occurredAt}>{formatTime(row.occurredAt, locale, timeZone)}</span>,
+    },
+    {
+      key: 'actor',
+      title: t('table.actor'),
+      fieldType: 'text',
+      sortValue: (row) => row.actorName || row.actorId,
+      filterValue: (row) => row.actorName || row.actorId,
+      render: (_, row) => text(row.actorName || row.actorId),
+    },
+    {dataIndex: 'actionCode', key: 'action', title: t('table.action'), fieldType: 'text'},
+    {
+      key: 'resource',
+      title: t('table.resource'),
+      fieldType: 'text',
+      sortValue: (row) => [row.resourceType, row.resourceId].filter(Boolean).join(' / '),
+      filterValue: (row) => [row.resourceType, row.resourceId].filter(Boolean).join(' / '),
+      render: (_, row) => text([row.resourceType, row.resourceId].filter(Boolean).join(' / ')),
+    },
+    {dataIndex: 'sourceService', key: 'source', title: t('table.source'), fieldType: 'text'},
+    {
+      dataIndex: 'phase',
+      key: 'phase',
+      title: t('table.phase'),
+      fieldType: 'enum',
+      render: (_, row) => t('phase.' + row.phase),
+    },
+    {
+      dataIndex: 'outcome',
+      key: 'outcome',
+      title: t('table.outcome'),
+      fieldType: 'enum',
+      filterOptions: operationLogOutcomes.map(value => ({value, label: t('outcome.' + value)})),
+      render: (_, row) => t('outcome.' + row.outcome),
+    },
     ...(detailAllowed ? [{
-      key: 'details', title: t('common.actions'),
+      key: 'details',
+      title: t('common.actions'),
+      isAction: true,
       render: (_: unknown, row: OperationLogSummary) =>
         <Button size="small" onClick={event => { trigger.current = event.currentTarget; event.currentTarget.focus(); setSelected(row) }}>
           {t('detail.open')}
@@ -155,42 +190,57 @@ function OperationLogSession({identity, detailAllowed, publishAllowed}: {identit
     }] : []),
   ]
 
-  return <div>
+  const hiddenActiveCount = secondaryTextFilters.reduce(
+    (count, [key]) => count + (draft[key] && String(draft[key]).trim() !== '' ? 1 : 0),
+    0,
+  ) + (draft.limit !== undefined && draft.limit !== 50 ? 1 : 0)
+
+  return <div className="tianshu-list-page">
     {!embedded && <AdminPageHeader title={t('title')} description={t('time.zone', {timeZone})} />}
     <WorkspaceList ariaLabel={t('title')}
-      filters={<form onSubmit={event => { event.preventDefault(); applyFilters() }}>
-        <Space wrap>
-          <DatePicker.RangePicker value={dates} format="YYYY-MM-DD"
+      preserveTableOnEmpty
+      search={{
+        items: [
+          <DatePicker.RangePicker key="dates" value={dates} format="YYYY-MM-DD" style={{width: '100%'}}
             placeholder={[t('filter.dateFrom'), t('filter.dateTo')]}
             onChange={value => {
               setDates(value)
               setDraft({...draft, ...(value ? operationLogDateWindow(value) : {from: undefined, to: undefined})})
-            }} />
-          {textFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
-            style={{width: 230}} maxLength={max} placeholder={t('filter.' + key)}
-            value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />)}
-          <Select aria-label={t('filter.outcome')} placeholder={t('filter.outcome')} allowClear style={{width: 150}}
+            }} />,
+          ...primaryTextFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
+            maxLength={max} placeholder={t('filter.' + key)}
+            value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />),
+          <Select key="outcome" aria-label={t('filter.outcome')} placeholder={t('filter.outcome')} allowClear style={{width: '100%'}}
             value={draft.outcome} onChange={outcome => setDraft({...draft, outcome})}
-            options={operationLogOutcomes.map(value => ({value, label: t('outcome.' + value)}))} />
-          <InputNumber aria-label={t('filter.limit')} min={1} max={100} value={draft.limit}
-            onChange={limit => setDraft({...draft, limit: limit ?? undefined})} />
-          <Button htmlType="submit" type="primary" aria-label={t('filter.apply')}>{t('filter.apply')}</Button>
-          <Button onClick={reset} aria-label={t('filter.reset')}>{t('filter.reset')}</Button>
-        </Space>
-      </form>}
+            options={operationLogOutcomes.map(value => ({value, label: t('outcome.' + value)}))} />,
+          ...secondaryTextFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
+            maxLength={max} placeholder={t('filter.' + key)}
+            value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />),
+          <InputNumber key="limit" aria-label={t('filter.limit')} min={1} max={100} value={draft.limit} style={{width: '100%'}}
+            onChange={limit => setDraft({...draft, limit: limit ?? undefined})} />,
+        ],
+        defaultVisibleCount: 4,
+        onSearch: applyFilters,
+        onReset: reset,
+        searchLabel: t('filter.apply'),
+        resetLabel: t('filter.reset'),
+        hiddenActiveCount,
+      }}
       pageState={{loading: false, error: undefined, empty: false}}
       table={<AdminPageState loading={list.isPending} error={localizedError(list.error)}
-        empty={!list.data?.records.length} emptyDescription={t('empty')} onRetry={() => { void list.refetch() }}>
-        <Table<OperationLogSummary> size="small" rowKey="eventId" columns={columns}
-          dataSource={list.data?.records ?? []} pagination={false} scroll={{x: 'max-content'}} loading={list.isFetching} />
+        empty={false} emptyDescription={t('empty')} onRetry={() => { void list.refetch() }}>
+        <WorkspaceTable<OperationLogSummary> rowKey="eventId" columns={columns}
+          dataSource={list.data?.records ?? []} loading={list.isFetching}
+          locale={{emptyText: t('empty')}} />
       </AdminPageState>}
-      footer={<Space>
-        <Button disabled={pageIndex === 0 || list.isFetching} onClick={() => {setPageIndex(pageIndex - 1); setSelected(null)}}>
-          {t('pagination.previous')}
-        </Button>
-        <Button disabled={!list.data?.nextCursor || list.isFetching || !!list.error} onClick={next}>{t('pagination.next')}</Button>
-        {list.data && <Typography.Text type="secondary">{list.data.from + ' / ' + list.data.to}</Typography.Text>}
-      </Space>} />
+      pagination={{
+        mode: 'cursor',
+        hasPrevious: pageIndex > 0 && !list.isFetching,
+        hasMore: Boolean(list.data?.nextCursor) && !list.error && !list.isFetching,
+        onPrevious: () => { setPageIndex(pageIndex - 1); setSelected(null) },
+        onNext: next,
+      }}
+      footer={list.data ? <Typography.Text type="secondary">{list.data.from + ' / ' + list.data.to}</Typography.Text> : undefined} />
     <Drawer open={selected !== null && detailAllowed} title={t('detail.title')} size={screens.md ? 720 : '100%'}
       destroyOnHidden onClose={() => setSelected(null)} afterOpenChange={open => {if (!open) trigger.current?.focus()}}>
       <AdminPageState loading={detail.isPending} error={localizedError(detail.error)} empty={false}

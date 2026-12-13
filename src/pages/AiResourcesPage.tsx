@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
@@ -10,11 +10,9 @@ import {
   Input,
   Modal,
   Space,
-  Table,
   Tag,
   Typography,
 } from 'antd'
-import type { TableColumnsType } from 'antd'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DdcApiError } from '../api/client'
@@ -169,24 +167,28 @@ function AiResourcesPageInner({ kind }: Props) {
     })
   }
 
-  const columns: TableColumnsType<DdcAiResourceSummary> = [
+  const columns: readonly WorkspaceTableColumn<DdcAiResourceSummary>[] = [
     {
       title: t('resources.resourceKey'),
       dataIndex: 'resourceKey',
       key: 'resourceKey',
+      fieldType: 'text',
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
-    { title: t('common.name'), dataIndex: 'displayName', key: 'displayName' },
+    { title: t('common.name'), dataIndex: 'displayName', key: 'displayName', fieldType: 'text' },
     {
       title: t('common.description'),
       dataIndex: 'description',
       key: 'description',
+      fieldType: 'text',
       ellipsis: true,
       render: (value: string) => value || '—',
     },
     {
       title: t('resources.publicationStatus'),
+      dataIndex: 'currentVersionNo',
       key: 'currentVersionNo',
+      fieldType: 'text',
       render: (_: unknown, row) => row.currentVersionNo === null
         ? <Tag>{t('resources.unpublished')}</Tag>
         : <Tag color="green">{t('resources.currentVersion', { version: row.currentVersionNo })}</Tag>,
@@ -195,17 +197,19 @@ function AiResourcesPageInner({ kind }: Props) {
       title: t('resources.lastModified'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
+      fieldType: 'datetime',
       render: (value: string) => formatTime(value, locale),
     },
     {
       title: t('common.actions'),
       key: 'actions',
+      isAction: true,
       render: (_: unknown, row) => (
         <Space>
-          <Button type="link" onClick={() => navigate(`/ai/resources/${encodeURIComponent(row.id)}`)}>
+          <Button type="link" size="small" onClick={() => navigate(`/ai/resources/${encodeURIComponent(row.id)}`)}>
             {t('common.edit')}
           </Button>
-          <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" danger type="link" onClick={() => confirmDelete(row)}>
+          <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" danger type="link" size="small" onClick={() => confirmDelete(row)}>
             {t('common.delete')}
           </PermissionButton>
         </Space>
@@ -237,7 +241,7 @@ function AiResourcesPageInner({ kind }: Props) {
   const queryFailure = resourcesQuery.isError && !denied
 
   return (
-    <Space orientation="vertical" size="large" className="tianshu-ai-page">
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={kind === 'PROMPT' ? t('resources.promptTitle') : t('resources.skillTitle')}
@@ -245,49 +249,38 @@ function AiResourcesPageInner({ kind }: Props) {
         />
       )}
 
-      <Alert
-        type="info"
-        showIcon
-        message={t('siMigration.bannerTitle')}
-        action={
-          <Button type="link" size="small" onClick={() => navigate('/si/catalog')}>
-            {t('siMigration.bannerAction')}
-          </Button>
-        }
-      />
-
       <WorkspaceList
         ariaLabel={kind === 'PROMPT' ? t('resources.promptTitle') : t('resources.skillTitle')}
+        preserveTableOnEmpty
         filters={(
-          <Space orientation="vertical" size="middle" className="tianshu-ai-page__filters">
+          <Space wrap>
             <ScopeSelects value={draftScope} onChange={setDraftScope} />
-            <Space wrap>
-              <Input
-                aria-label={t('resources.keyPrefix')}
-                placeholder={t('resources.keyPrefix')}
-                maxLength={128}
-                value={resourceKeyPrefix}
-                onChange={(event) => setResourceKeyPrefix(event.target.value)}
-                onPressEnter={() => updateUrl(draftScope, resourceKeyPrefix)}
-              />
-              <Button
-                type="primary"
-                disabled={!scopeIsComplete(draftScope)}
-                onClick={() => updateUrl(draftScope, resourceKeyPrefix)}
-              >
-                {t('common.search')}
-              </Button>
-              <Button onClick={() => {
-                setDraftScope({ ...emptyScope })
-                setResourceKeyPrefix('')
-                updateUrl(emptyScope, '')
-              }}>
-                {t('common.reset')}
-              </Button>
-            </Space>
+            <Input
+              aria-label={t('resources.keyPrefix')}
+              placeholder={t('resources.keyPrefix')}
+              maxLength={128}
+              style={{ width: 200 }}
+              value={resourceKeyPrefix}
+              onChange={(event) => setResourceKeyPrefix(event.target.value)}
+              onPressEnter={() => updateUrl(draftScope, resourceKeyPrefix)}
+            />
+            <Button
+              type="primary"
+              disabled={!scopeIsComplete(draftScope)}
+              onClick={() => updateUrl(draftScope, resourceKeyPrefix)}
+            >
+              {t('common.search')}
+            </Button>
+            <Button onClick={() => {
+              setDraftScope({ ...emptyScope })
+              setResourceKeyPrefix('')
+              updateUrl(emptyScope, '')
+            }}>
+              {t('common.reset')}
+            </Button>
           </Space>
         )}
-        toolbar={completeScope && !denied && !queryFailure ? (
+        actions={completeScope && !denied && !queryFailure ? (
           <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" type="primary" disabled={resourcesQuery.isPending} onClick={openCreate}>
             {t('resources.createKind', { kind: t(`resources.kind.${kind}`) })}
           </PermissionButton>
@@ -295,19 +288,24 @@ function AiResourcesPageInner({ kind }: Props) {
         pageState={{ loading: false, error: undefined, empty: false }}
         table={
           !completeScope ? (
-            <Alert type="info" showIcon title={t('resources.scopeRequired')} />
+            <div style={{ padding: 24 }}>
+              <Alert type="info" showIcon title={t('resources.scopeRequired')} />
+            </div>
           ) : denied ? (
-            <Alert type="error" showIcon title={t('resources.readDenied')} description={formatAdminError(resourcesQuery.error, t)} />
+            <div style={{ padding: 24 }}>
+              <Alert type="error" showIcon title={t('resources.readDenied')} description={formatAdminError(resourcesQuery.error, t)} />
+            </div>
           ) : queryFailure ? (
-            <Alert type="error" showIcon title={t('resources.readFailed')} description={formatAdminError(resourcesQuery.error, t)} />
+            <div style={{ padding: 24 }}>
+              <Alert type="error" showIcon title={t('resources.readFailed')} description={formatAdminError(resourcesQuery.error, t)} />
+            </div>
           ) : (
-            <Table<DdcAiResourceSummary>
+            <WorkspaceTable<DdcAiResourceSummary>
               rowKey="id"
               columns={columns}
               dataSource={resourcesQuery.data?.records ?? []}
               loading={resourcesQuery.isPending || resourcesQuery.isFetching}
               locale={{ emptyText: t('resources.emptyKind', { kind: t(`resources.kind.${kind}`) }) }}
-              pagination={false}
             />
           )
         }
@@ -383,6 +381,6 @@ function AiResourcesPageInner({ kind }: Props) {
           )}
         </Form>
       </Modal>
-    </Space>
+    </div>
   )
 }

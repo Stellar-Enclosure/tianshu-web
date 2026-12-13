@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -17,7 +17,6 @@ import {
   Popconfirm,
   Space,
   Switch,
-  Table,
   Typography,
 } from 'antd'
 import { useState } from 'react'
@@ -165,18 +164,25 @@ export default function EnvPage() {
     }
   }
 
-  const columns = [
+  const columns: readonly WorkspaceTableColumn<DdcEnv>[] = [
     {
       title: t('fields.envCode'),
       dataIndex: 'envCode',
       key: 'envCode',
+      fieldType: 'text',
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
-    { title: t('common.description'), dataIndex: 'description', key: 'description' },
-    { title: t('fields.sortOrder'), dataIndex: 'sortOrder', key: 'sortOrder' },
+    { title: t('common.description'), dataIndex: 'description', key: 'description', fieldType: 'text' },
+    { title: t('fields.sortOrder'), dataIndex: 'sortOrder', key: 'sortOrder', fieldType: 'number' },
     {
       title: t('common.enabled'),
+      dataIndex: 'enabled',
       key: 'enabled',
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('common.enabled'), value: true },
+        { label: t('common.disabled'), value: false },
+      ],
       render: (_: unknown, row: DdcEnv) => (
         <Switch
           checked={row.enabled}
@@ -190,12 +196,13 @@ export default function EnvPage() {
       title: t('common.updatedAt'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
+      fieldType: 'datetime',
       render: (value?: string) => formatTime(value, locale),
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right' as const,
+      isAction: true,
       render: (_: unknown, row: DdcEnv) => (
         <Space wrap={false}>
           <PermissionButton resourceKey="tianshu.button.EnvPage.write" size="small" onClick={() => openEdit(row)}>{t('common.edit')}</PermissionButton>
@@ -211,7 +218,7 @@ export default function EnvPage() {
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -220,6 +227,7 @@ export default function EnvPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <Space wrap>
             <Input
@@ -233,7 +241,7 @@ export default function EnvPage() {
             <Button onClick={resetFilter}>{t('common.reset')}</Button>
           </Space>
         )}
-        toolbar={(
+        actions={(
           <PermissionButton resourceKey="tianshu.button.EnvPage.write" type="primary" onClick={openCreate}>
             {t('actions.create')}
           </PermissionButton>
@@ -243,17 +251,15 @@ export default function EnvPage() {
           <PageState
             loading={query.isPending}
             error={query.error}
-            empty={(query.data?.records.length ?? 0) === 0}
+            empty={false}
             onRetry={() => { void query.refetch() }}
           >
-            <Table<DdcEnv>
+            <WorkspaceTable<DdcEnv>
               rowKey={(row) => row.id}
               columns={columns}
               dataSource={query.data?.records ?? []}
               loading={query.isFetching}
-              size="small"
-              scroll={{ x: 'max-content' }}
-              pagination={false}
+              locale={{ emptyText: t('common.empty') }}
             />
           </PageState>
         )}

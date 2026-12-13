@@ -128,7 +128,7 @@ describe('PublishTasksPage', () => {
       expect.anything(),
     )
 
-    fireEvent.mouseDown(screen.getByLabelText('状态'))
+    fireEvent.mouseDown(screen.getByLabelText('状态', { selector: 'input' }))
     const failedOptions = await screen.findAllByText('失败')
     fireEvent.click(failedOptions[failedOptions.length - 1])
     fireEvent.click(screen.getByRole('button', { name: /查\s*询/ }))

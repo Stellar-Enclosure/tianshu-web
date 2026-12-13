@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { DownOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
@@ -296,16 +296,20 @@ export default function ConfigsPage() {
     ...draftScope,
   }), [draftScope])
 
-  const configColumns: TableColumnsType<DdcConfig> = [
+  const configColumns: readonly WorkspaceTableColumn<DdcConfig>[] = [
     {
       title: t('fields.scope'),
       key: 'scope',
+      fieldType: 'text',
+      sortValue: configScopeLabel,
+      filterValue: configScopeLabel,
       render: (_: unknown, row) => <Typography.Text code>{configScopeLabel(row)}</Typography.Text>,
     },
     {
       title: t('fields.resourceName'),
       dataIndex: 'resourceName',
       key: 'resourceName',
+      fieldType: 'text',
       render: (value: string, row) => (
         <Space>
           <Typography.Text code>{value}</Typography.Text>
@@ -317,6 +321,7 @@ export default function ConfigsPage() {
       title: t('fields.visibleNamespaces'),
       dataIndex: 'visibleNamespaces',
       key: 'visibleNamespaces',
+      fieldType: 'text',
       render: (values: string[] = []) => (
         <Space size={[4, 4]} wrap>
           {values.length === 0
@@ -327,9 +332,11 @@ export default function ConfigsPage() {
     },
     {
       title: t('fields.content'),
+      dataIndex: 'content',
       key: 'value',
       width: 360,
       ellipsis: true,
+      fieldType: 'text',
       render: (_: unknown, row) => {
         const content = row.content.replace(/\s+/g, ' ').trim()
         return (
@@ -351,17 +358,18 @@ export default function ConfigsPage() {
         )
       },
     },
-    { title: t('fields.currentVersion'), dataIndex: 'currentVersion', key: 'currentVersion' },
+    { title: t('fields.currentVersion'), dataIndex: 'currentVersion', key: 'currentVersion', fieldType: 'number' },
     {
       title: t('common.updatedAt'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
+      fieldType: 'datetime',
       render: (value?: string) => formatTime(value, locale),
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       render: (_: unknown, row) => {
         const items: MenuProps['items'] = [
           { key: 'versions', label: t('actions.viewVersions') },
@@ -446,6 +454,7 @@ export default function ConfigsPage() {
 
   return (
     <div
+      className="tianshu-list-page"
       ref={containerRef}
       onScroll={(event) => {
         snapshotRef.current.scrollTop = Math.max(0, event.currentTarget.scrollTop)
@@ -460,6 +469,7 @@ export default function ConfigsPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <Space wrap>
             <ScopeSelects
@@ -470,7 +480,7 @@ export default function ConfigsPage() {
             <Button onClick={resetFilter}>{t('common.reset')}</Button>
           </Space>
         )}
-        toolbar={(
+        actions={(
           <PermissionButton resourceKey="tianshu.button.ConfigsPage.write" type="primary" onClick={openNewDialog}>
             {t('actions.create')}
           </PermissionButton>
@@ -480,17 +490,15 @@ export default function ConfigsPage() {
           <PageState
             loading={configsQuery.isPending}
             error={configsQuery.error}
-            empty={(configsQuery.data?.records.length ?? 0) === 0}
+            empty={false}
             onRetry={() => { void configsQuery.refetch() }}
           >
-            <Table<DdcConfig>
+            <WorkspaceTable<DdcConfig>
               rowKey={(row) => row.id}
               columns={configColumns}
               dataSource={configsQuery.data?.records ?? []}
               loading={configsQuery.isFetching}
-              size="small"
-              scroll={{ x: 'max-content' }}
-              pagination={false}
+              locale={{ emptyText: t('common.empty') }}
             />
           </PageState>
         )}

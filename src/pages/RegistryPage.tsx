@@ -1,15 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   Alert,
   Button,
-  Card,
-  Col,
   Drawer,
   Grid,
-  Row,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
@@ -137,10 +133,13 @@ export default function RegistryPage() {
     instancePage.onTableChange(1, 10)
   }
 
-  const serviceColumns: TableColumnsType<RegistryService> = [
+  const serviceColumns: readonly WorkspaceTableColumn<RegistryService>[] = [
     {
       title: t('fields.scope'),
       key: 'scope',
+      fieldType: 'text',
+      sortValue: (row) => `${row.bizCode} / ${row.env} / ${row.appCode}`,
+      filterValue: (row) => `${row.bizCode} / ${row.env} / ${row.appCode}`,
       render: (_: unknown, row) => (
         <Typography.Text code>
           {row.bizCode} / {row.env} / {row.appCode}
@@ -150,6 +149,9 @@ export default function RegistryPage() {
     {
       title: t('fields.transport'),
       key: 'transport',
+      fieldType: 'enum',
+      sortValue: (row) => `${row.serviceKind} / ${row.protocol}`,
+      filterValue: (row) => [row.serviceKind, row.protocol],
       render: (_: unknown, row) => (
         <Space>
           <Tag>{row.serviceKind}</Tag>
@@ -157,10 +159,13 @@ export default function RegistryPage() {
         </Space>
       ),
     },
-    { title: t('fields.serviceName'), dataIndex: 'serviceName', key: 'serviceName' },
+    { title: t('fields.serviceName'), dataIndex: 'serviceName', key: 'serviceName', fieldType: 'text' },
     {
       title: t('fields.version'),
       key: 'version',
+      fieldType: 'text',
+      sortValue: (row) => `${row.group ?? '—'} / ${row.version ?? '—'}`,
+      filterValue: (row) => `${row.group ?? '—'} / ${row.version ?? '—'}`,
       render: (_: unknown, row) =>
         `${row.group ?? '—'} / ${row.version ?? '—'}`,
     },
@@ -168,6 +173,7 @@ export default function RegistryPage() {
       title: t('fields.serviceId'),
       dataIndex: 'serviceId',
       key: 'serviceId',
+      fieldType: 'text',
       render: (value: string) => (
         <Typography.Text code copyable={{ text: value }} title={value}>
           {value}
@@ -177,7 +183,7 @@ export default function RegistryPage() {
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       render: (_: unknown, row) => (
         <Button size="small" type="primary" onClick={() => openInstances(row)}>
           {t('actions.viewInstances')}
@@ -199,7 +205,7 @@ export default function RegistryPage() {
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -208,6 +214,7 @@ export default function RegistryPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <Space wrap>
             <ScopeSelects value={draft} onChange={setDraft} />
@@ -215,44 +222,27 @@ export default function RegistryPage() {
             <Button onClick={resetFilter}>{t('common.reset')}</Button>
           </Space>
         )}
-        toolbar={(
-          <Row gutter={[16, 16]} style={{ width: '100%' }}>
-            <Col xs={24} sm={12}>
-              <Card size="small">
-                <Statistic
-                  title={t('stats.services')}
-                  value={servicesQuery.error ? '—' : servicesQuery.data?.page.total ?? '—'}
-                />
-              </Card>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Card size="small">
-                <Statistic title={label.ready} value={instancesQuery.error || invalidEvidence || !endpointRows ? '—' :
-                  currentRows.filter(row => row.metadata?.ready === 'true').length} />
-              </Card>
-            </Col>
-          </Row>
+        actions={(
+          <Button loading={servicesQuery.isFetching} onClick={() => { void servicesQuery.refetch() }}>
+            {t('common.refresh')}
+          </Button>
         )}
         pageState={{ loading: false, error: undefined, empty: false }}
         table={(
-          <div className="tianshu-admin-table-card">
-            <PageState
-              loading={servicesQuery.isPending}
-              error={observationError(servicesQuery.error)}
-              empty={(servicesQuery.data?.records.length ?? 0) === 0}
-              onRetry={() => { void servicesQuery.refetch() }}
-            >
-              <Table<RegistryService>
-                rowKey={(row) => row.serviceId}
-                columns={serviceColumns}
-                dataSource={servicesQuery.data?.records ?? []}
-                loading={servicesQuery.isFetching}
-                size="small"
-                scroll={{ x: 'max-content' }}
-                pagination={false}
-              />
-            </PageState>
-          </div>
+          <PageState
+            loading={servicesQuery.isPending}
+            error={observationError(servicesQuery.error)}
+            empty={false}
+            onRetry={() => { void servicesQuery.refetch() }}
+          >
+            <WorkspaceTable<RegistryService>
+              rowKey={(row) => row.serviceId}
+              columns={serviceColumns}
+              dataSource={servicesQuery.data?.records ?? []}
+              loading={servicesQuery.isFetching}
+              locale={{ emptyText: t('common.empty') }}
+            />
+          </PageState>
         )}
         pagination={{
           mode: 'page',

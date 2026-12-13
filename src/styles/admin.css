@@ -1,3 +1,22 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tianshu-list-page {
+  flex: 1 1 0%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .tianshu-content-loading {
   display: flex;
   flex: 1;
@@ -15,6 +34,9 @@
 
 .tianshu-ai-page {
   width: 100%;
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .tianshu-ai-page__filters > .ant-space-item:first-child {

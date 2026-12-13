@@ -236,7 +236,7 @@ export default function SiResourceEditorPage() {
   })
 
   return (
-    <div style={{ width: '100%' }}>
+    <div style={{ width: '100%', flex: '1 1 0%', minHeight: 0, overflowY: 'auto' }}>
       {!embedded ? (
         <AdminPageHeader
           title={isNew ? t('si.editor.createTitle') : t('si.editor.editTitle')}

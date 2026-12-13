@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -289,24 +289,32 @@ export default function NamespacesPage() {
     }
   }
 
-  const columns = [
+  const columns: readonly WorkspaceTableColumn<DdcNamespace>[] = [
     {
       title: t('fields.bizCode'),
       dataIndex: 'bizCode',
       key: 'bizCode',
+      fieldType: 'text',
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
     {
       title: t('fields.namespaceCode'),
       dataIndex: 'namespaceCode',
       key: 'namespaceCode',
+      fieldType: 'text',
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
-    { title: t('common.name'), dataIndex: 'namespace', key: 'namespace' },
-    { title: t('common.description'), dataIndex: 'description', key: 'description' },
+    { title: t('common.name'), dataIndex: 'namespace', key: 'namespace', fieldType: 'text' },
+    { title: t('common.description'), dataIndex: 'description', key: 'description', fieldType: 'text' },
     {
       title: t('common.enabled'),
+      dataIndex: 'enabled',
       key: 'enabled',
+      fieldType: 'enum',
+      filterOptions: [
+        { label: t('common.enabled'), value: true },
+        { label: t('common.disabled'), value: false },
+      ],
       render: (_: unknown, row: DdcNamespace) => (
         <Switch
           checked={row.enabled}
@@ -320,12 +328,13 @@ export default function NamespacesPage() {
       title: t('common.updatedAt'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
+      fieldType: 'datetime',
       render: (value?: string) => formatTime(value, locale),
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right' as const,
+      isAction: true,
       render: (_: unknown, row: DdcNamespace) => (
         <Space wrap={false}>
           <PermissionButton resourceKey="tianshu.button.NamespacesPage.write" size="small" onClick={() => openEdit(row)}>{t('common.edit')}</PermissionButton>
@@ -343,13 +352,13 @@ export default function NamespacesPage() {
     },
   ]
   const dataColumns = new Map(columns.filter(column => column.key !== 'actions').map(column => [column.key, column]))
-  const visibleColumns = [
-    ...(listView.view?.visibleColumns.map(key => dataColumns.get(key)).filter(column => column !== undefined) ?? []),
+  const visibleColumns: readonly WorkspaceTableColumn<DdcNamespace>[] = [
+    ...(listView.view?.visibleColumns.map(key => dataColumns.get(key)).filter((column): column is WorkspaceTableColumn<DdcNamespace> => column !== undefined) ?? []),
     ...columns.filter(column => column.key === 'actions'),
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('title')}
@@ -358,6 +367,7 @@ export default function NamespacesPage() {
       )}
       <WorkspaceList
         ariaLabel={t('title')}
+        preserveTableOnEmpty
         filters={(
           <Space wrap>
             <span style={{ width: 220, display: 'inline-block' }}>
@@ -380,7 +390,7 @@ export default function NamespacesPage() {
             <Button onClick={resetFilter}>{t('common.reset')}</Button>
           </Space>
         )}
-        toolbar={(
+        actions={(
           <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
             <Space wrap>
               {listView.view && (
@@ -404,26 +414,24 @@ export default function NamespacesPage() {
         )}
         pageState={{ loading: false, error: undefined, empty: false }}
         table={(
-          <>
+          <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column', width: '100%' }}>
             {listView.error && <Alert type="error" title={formatAdminError(listView.error, t)} />}
             {listView.managementError && <Alert type="error" title={formatAdminError(listView.managementError, t)} />}
             <PageState
               loading={query.isPending}
               error={query.error}
-              empty={(query.data?.records.length ?? 0) === 0}
+              empty={false}
               onRetry={() => { void query.refetch() }}
             >
-              <Table<DdcNamespace>
+              <WorkspaceTable<DdcNamespace>
                 rowKey={(row) => row.id}
                 columns={visibleColumns}
                 dataSource={query.data?.records ?? []}
                 loading={query.isFetching || listView.loading}
-                size="small"
-                scroll={{ x: 'max-content' }}
-                pagination={false}
+                locale={{ emptyText: t('common.empty') }}
               />
             </PageState>
-          </>
+          </div>
         )}
         pagination={{
           mode: 'page',

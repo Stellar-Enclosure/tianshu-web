@@ -242,7 +242,7 @@ describe('ConfigsPage', () => {
     })
 
     // Navigate to page 2, switch out to another internal page, then return to page 2
-    fireEvent.click(screen.getByRole('listitem', { name: '2' }))
+    fireEvent.click(screen.getByRole('button', { name: '第 2 页' }))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining('/configs/page?includeDeleted=false&pageNo=2&pageSize=10'),
       expect.anything(),
@@ -252,7 +252,7 @@ describe('ConfigsPage', () => {
     view.rerender(renderPage(true))
 
     await waitFor(() => {
-      expect(screen.getByRole('listitem', { name: '2' })).toHaveClass('ant-pagination-item-active')
+      expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute('aria-current', 'page')
     })
   })
 })

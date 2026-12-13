@@ -1,5 +1,5 @@
 import {PermissionButton} from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -16,7 +16,6 @@ import {
   Input,
   Modal,
   Select,
-  Space,
   Spin,
   Table,
   Tag,
@@ -30,7 +29,11 @@ import { formatAdminError } from '../i18n/errors'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { AdminPageState as PageState } from '../components/page/AdminPageState'
 import type { DdcPublishProcessEvidence, DdcPublishResult, DdcPublishTask } from '../api/types'
-import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
+import AppSelect from '../components/scope/AppSelect'
+import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
+import NamespaceSelect from '../components/scope/NamespaceSelect'
+import type { ScopeValue } from '../components/scope/ScopeSelects'
 import {
   buildQuery,
   formatTime,
@@ -216,11 +219,12 @@ export default function PublishTasksPage() {
     })
   }
 
-  const columns: TableColumnsType<DdcPublishTask> = [
+  const columns: readonly WorkspaceTableColumn<DdcPublishTask>[] = [
     {
       title: t('fields.changeId'),
       dataIndex: 'changeId',
       key: 'changeId',
+      fieldType: 'text',
       render: (value: string, row) => (
         <Button type="link" size="small" onClick={() => { setLastExpiry(Date.now()); setDetailTask(row) }}>
           <Typography.Text code>{value}</Typography.Text>
@@ -230,43 +234,54 @@ export default function PublishTasksPage() {
     {
       title: t('fields.scope'),
       key: 'scope',
+      fieldType: 'text',
+      sortValue: (row) => [row.bizCode, row.env, row.appCode].filter(Boolean).join(' / '),
+      filterValue: (row) => [row.bizCode, row.env, row.appCode].filter(Boolean).join(' / '),
       render: (_: unknown, row) =>
         [row.bizCode, row.env, row.appCode].filter(Boolean).join(' / ') || '—',
     },
-    { title: t('fields.resourceName'), dataIndex: 'resourceName', key: 'resourceName' },
-    { title: t('fields.targetVersion'), dataIndex: 'targetVersion', key: 'targetVersion' },
+    { title: t('fields.resourceName'), dataIndex: 'resourceName', key: 'resourceName', fieldType: 'text' },
+    { title: t('fields.targetVersion'), dataIndex: 'targetVersion', key: 'targetVersion', fieldType: 'number' },
     {
       title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
+      fieldType: 'enum',
+      filterOptions: ['PENDING', 'DISPATCHED', 'PUBLISHING', 'SUCCESS', 'PARTIAL_SUCCESS', 'FAILED', 'TIMEOUT', 'UNKNOWN']
+        .map((value) => ({ value, label: taskStatusLabel(value) })),
       render: (status: string) => (
         <Tag color={statusColor(status)}>{taskStatusLabel(status)}</Tag>
       ),
     },
-    { title: t('fields.attemptCount'), dataIndex: 'attemptCount', key: 'attemptCount' },
+    { title: t('fields.attemptCount'), dataIndex: 'attemptCount', key: 'attemptCount', fieldType: 'number' },
     {
       title: t('fields.counts'),
       key: 'counts',
+      fieldType: 'text',
+      sortValue: (row) => `${row.ackCount ?? 0}/${row.failedCount ?? 0}/${row.timeoutCount ?? 0}`,
+      filterValue: (row) => `${row.ackCount ?? 0}/${row.failedCount ?? 0}/${row.timeoutCount ?? 0}`,
       render: (_: unknown, row) =>
         `${row.ackCount ?? 0}/${row.failedCount ?? 0}/${row.timeoutCount ?? 0}`,
     },
-    { title: t('fields.operator'), dataIndex: 'operator', key: 'operator' },
+    { title: t('fields.operator'), dataIndex: 'operator', key: 'operator', fieldType: 'text' },
     {
       title: t('common.createdAt'),
       dataIndex: 'createdAt',
       key: 'createdAt',
+      fieldType: 'datetime',
       render: (value?: string) => formatTime(value, locale),
     },
     {
       title: t('common.updatedAt'),
       dataIndex: 'updatedAt',
       key: 'updatedAt',
+      fieldType: 'datetime',
       render: (value?: string) => formatTime(value, locale),
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      fixed: 'right',
+      isAction: true,
       render: (_: unknown, row) => (
         <PermissionButton resourceKey="tianshu.button.PublishTasksPage.publish"
           size="small"
@@ -355,8 +370,11 @@ export default function PublishTasksPage() {
       ].map(([label, value]) => ({ key: label, label, children: value }))
     : []
 
+  const hiddenActiveCount = Number(Boolean(draft.namespaceCode)) + Number(Boolean(draft.appCode))
+
   return (
     <div
+      className="tianshu-list-page"
       ref={containerRef}
       onScroll={(event) => {
         snapshotRef.current.scrollTop = Math.max(0, event.currentTarget.scrollTop)
@@ -364,17 +382,15 @@ export default function PublishTasksPage() {
       }}
     >
       {!embedded && (
-        <Typography.Title level={3}>{t('title')}</Typography.Title>
+        <Typography.Title level={3} style={{ flex: '0 0 auto' }}>{t('title')}</Typography.Title>
       )}
       <WorkspaceList
         ariaLabel={t('title')}
-        filters={(
-          <Space wrap>
-            <ScopeSelects
-              value={draft}
-              onChange={(scope) => setDraft({ ...draft, ...scope })}
-            />
+        preserveTableOnEmpty
+        search={{
+          items: [
             <Select
+              key="status"
               aria-label={t('common.status')}
               allowClear
               placeholder={t('common.status')}
@@ -382,23 +398,53 @@ export default function PublishTasksPage() {
               options={['PENDING', 'DISPATCHED', 'SUCCESS', 'FAILED', 'TIMEOUT']
                 .map((value) => ({ value, label: taskStatusLabel(value) }))}
               onChange={(status = '') => setDraft({ ...draft, status })}
-              style={{ width: 150 }}
-            />
+              style={{ width: '100%' }}
+            />,
             <Input
+              key="changeId"
               placeholder={t('fields.changeId')}
               value={draft.changeId}
               onChange={(event) => setDraft({
                 ...draft,
                 changeId: event.target.value,
               })}
-              onPressEnter={applyFilter}
-              style={{ width: 220 }}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
-        toolbar={(
+            />,
+            <BizSelect
+              key="bizCode"
+              value={draft.bizCode}
+              onChange={(bizCode) => setDraft({ ...draft, bizCode, namespaceCode: '', env: '', appCode: '' })}
+            />,
+            <EnvSelect
+              key="env"
+              value={draft.env}
+              bizCode={draft.bizCode}
+              namespaceCode={draft.namespaceCode}
+              onChange={(env) => setDraft({ ...draft, env, appCode: '' })}
+            />,
+            <NamespaceSelect
+              key="namespaceCode"
+              value={draft.namespaceCode}
+              bizCode={draft.bizCode}
+              onChange={(namespaceCode) => setDraft({ ...draft, namespaceCode, env: '', appCode: '' })}
+            />,
+            <AppSelect
+              key="appCode"
+              value={draft.appCode}
+              bizCode={draft.bizCode}
+              namespaceCode={draft.namespaceCode}
+              env={draft.env}
+              onChange={(appCode) => setDraft({ ...draft, appCode })}
+            />,
+          ],
+          defaultVisibleCount: 4,
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          loading: tasksQuery.isFetching,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+          hiddenActiveCount,
+        }}
+        actions={(
           <Button type="primary" aria-label={t('actions.refreshPage')} loading={tasksQuery.isFetching}
             onClick={() => void tasksQuery.refetch()}>
             {t('actions.refreshPage')}
@@ -409,18 +455,16 @@ export default function PublishTasksPage() {
           <PageState
             loading={tasksQuery.isPending}
             error={tasksQuery.error}
-            empty={(tasksQuery.data?.records.length ?? 0) === 0}
+            empty={false}
             showPartial={tasksQuery.data !== undefined}
             onRetry={() => { void tasksQuery.refetch() }}
           >
-            <Table<DdcPublishTask>
+            <WorkspaceTable<DdcPublishTask>
               rowKey={(row) => row.id}
               columns={columns}
               dataSource={tasksQuery.data?.records ?? []}
               loading={tasksQuery.isFetching}
-              size="small"
-              scroll={{ x: 'max-content' }}
-              pagination={false}
+              locale={{ emptyText: t('common.empty') }}
             />
           </PageState>
         )}

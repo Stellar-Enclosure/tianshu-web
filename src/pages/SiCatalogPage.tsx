@@ -1,9 +1,8 @@
 import { PermissionButton } from '../permissions/access'
-import { WorkspaceList, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { defineMessages } from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Input, Select, Space, Table, Tag } from 'antd'
-import type { TableColumnsType } from 'antd'
+import { Alert, App, Button, Card, Input, Select, Space, Tag } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ddcSiQueryKeys, reindexSiResource, searchSiResources, semanticSearchSiResources } from '../api/si'
@@ -17,6 +16,10 @@ export const siCatalogMessages = defineMessages([
   { pageCode: 'tianshu.si', key: 'si.catalog.title', defaultLocale: 'zh-CN', defaults: { 'zh-CN': '超级智能资产目录', 'en-US': 'SI Resource Catalog' } },
 ])
 
+const ENV_OPTIONS = ['dev', 'test', 'staging', 'prod'].map((env) => ({ value: env, label: env }))
+const KIND_OPTIONS = ['AGENT', 'MCP', 'PROMPT', 'SKILL'].map((k) => ({ value: k, label: k }))
+const STATUS_OPTIONS = ['DRAFT', 'PUBLISHED', 'DEPRECATED', 'ARCHIVED'].map((s) => ({ value: s, label: s }))
+
 export default function SiCatalogPage() {
   const { t } = usePageMessages('tianshu.si')
   const { embedded } = useEmbeddedWorkbench()
@@ -29,11 +32,12 @@ export default function SiCatalogPage() {
   const [semanticQuery, setSemanticQuery] = useState('')
   const [semanticResult, setSemanticResult] = useState<SiSemanticSearchResult | null>(null)
   const [pageNo, setPageNo] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
 
   const catalogQuery = useQuery({
-    queryKey: ddcSiQueryKeys.catalog({ envCode, kind, lifecycleStatus, keyword, pageNo, pageSize: 20 }),
+    queryKey: ddcSiQueryKeys.catalog({ envCode, kind, lifecycleStatus, keyword, pageNo, pageSize }),
     queryFn: ({ signal }) =>
-      searchSiResources({ envCode, kind, lifecycleStatus, keyword, pageNo, pageSize: 20 }, { signal }),
+      searchSiResources({ envCode, kind, lifecycleStatus, keyword, pageNo, pageSize }, { signal }),
   })
 
   const semanticMutation = useMutation({
@@ -57,40 +61,57 @@ export default function SiCatalogPage() {
     },
   })
 
-  const columns: TableColumnsType<SiResourceItem> = [
+  const resetFilters = () => {
+    setEnvCode(undefined)
+    setKind(undefined)
+    setLifecycleStatus(undefined)
+    setKeyword('')
+    setSemanticQuery('')
+    setSemanticResult(null)
+    setPageNo(1)
+  }
+
+  const columns: readonly WorkspaceTableColumn<SiResourceItem>[] = [
     {
-      title: 'Key',
+      title: t('si.editor.resourceKeyLabel'),
       dataIndex: 'resourceKey',
       key: 'resourceKey',
+      fieldType: 'text',
       render: (val: string, record: SiResourceItem) => (
-        <Button type="link" onClick={() => navigate(`/si/resources/${record.id}`)}>
+        <Button type="link" size="small" onClick={() => navigate(`/si/resources/${record.id}`)}>
           {val}
         </Button>
       ),
     },
-    { title: t('common.name'), dataIndex: 'displayName', key: 'displayName' },
+    { title: t('common.name'), dataIndex: 'displayName', key: 'displayName', fieldType: 'text' },
     {
-      title: 'Kind',
+      title: t('si.editor.kindLabel'),
       dataIndex: 'kind',
       key: 'kind',
+      fieldType: 'enum',
+      filterOptions: KIND_OPTIONS,
       render: (val: SiResourceKind) => <Tag color="blue">{val}</Tag>,
     },
-    { title: 'Env', dataIndex: 'envCode', key: 'envCode' },
+    { title: t('si.matrix.envCol'), dataIndex: 'envCode', key: 'envCode', fieldType: 'enum', filterOptions: ENV_OPTIONS },
     {
       title: t('common.status'),
       dataIndex: 'lifecycleStatus',
       key: 'lifecycleStatus',
+      fieldType: 'enum',
+      filterOptions: STATUS_OPTIONS,
       render: (val: SiLifecycleStatus) => <Tag>{val}</Tag>,
     },
     {
       title: t('common.updatedAt'),
       dataIndex: 'publishedTime',
       key: 'publishedTime',
+      fieldType: 'datetime',
       render: (val?: string | null) => <span title={val ?? ''}>{formatTime(val ?? null)}</span>,
     },
     {
       title: t('common.actions'),
       key: 'actions',
+      isAction: true,
       render: (_: unknown, record: SiResourceItem) => (
         <Space>
           <Button size="small" onClick={() => navigate(`/si/resources/${record.id}`)}>
@@ -110,7 +131,7 @@ export default function SiCatalogPage() {
   ]
 
   return (
-    <div>
+    <div className="tianshu-list-page">
       {!embedded && (
         <AdminPageHeader
           title={t('si.catalog.title')}
@@ -119,47 +140,49 @@ export default function SiCatalogPage() {
       )}
       <WorkspaceList
         ariaLabel={t('si.catalog.title')}
+        preserveTableOnEmpty
         filters={(
-          <>
-            <Space wrap style={{ width: '100%', marginBottom: 12 }}>
+          <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+            <Space wrap>
               <Select
                 allowClear
                 placeholder={t('si.catalog.envPlaceholder')}
-                style={{ width: 120 }}
+                style={{ width: 130 }}
                 value={envCode}
-                onChange={setEnvCode}
-                options={['dev', 'test', 'staging', 'prod'].map((env) => ({ value: env, label: env }))}
+                onChange={(v) => { setEnvCode(v); setPageNo(1) }}
+                options={ENV_OPTIONS}
               />
               <Select
                 allowClear
                 placeholder={t('si.catalog.kindPlaceholder')}
-                style={{ width: 120 }}
+                style={{ width: 130 }}
                 value={kind}
-                onChange={setKind}
-                options={['AGENT', 'MCP', 'PROMPT', 'SKILL'].map((k) => ({ value: k, label: k }))}
+                onChange={(v) => { setKind(v); setPageNo(1) }}
+                options={KIND_OPTIONS}
               />
               <Select
                 allowClear
                 placeholder={t('common.status')}
                 style={{ width: 140 }}
                 value={lifecycleStatus}
-                onChange={setLifecycleStatus}
-                options={['DRAFT', 'PUBLISHED', 'DEPRECATED', 'ARCHIVED'].map((s) => ({ value: s, label: s }))}
+                onChange={(v) => { setLifecycleStatus(v); setPageNo(1) }}
+                options={STATUS_OPTIONS}
               />
               <Input
                 placeholder={t('si.catalog.keywordFilterPlaceholder')}
                 style={{ width: 220 }}
                 value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
+                onChange={(e) => { setKeyword(e.target.value); setPageNo(1) }}
               />
+              <Button onClick={resetFilters}>{t('common.reset')}</Button>
             </Space>
-
             <Space.Compact style={{ width: '100%' }}>
               <Input
                 data-testid="si-semantic-query-input"
                 placeholder={t('si.catalog.searchPlaceholder')}
                 value={semanticQuery}
                 onChange={(e) => setSemanticQuery(e.target.value)}
+                onPressEnter={() => semanticQuery.trim() && semanticMutation.mutate(semanticQuery.trim())}
               />
               <Button
                 type="primary"
@@ -170,9 +193,9 @@ export default function SiCatalogPage() {
                 {t('si.catalog.semanticSearchBtn')}
               </Button>
             </Space.Compact>
-          </>
+          </Space>
         )}
-        toolbar={(
+        actions={(
           <PermissionButton
             resourceKey="tianshu.button.SiCatalogPage.write"
             type="primary"
@@ -184,15 +207,15 @@ export default function SiCatalogPage() {
         )}
         pageState={{ loading: false, error: undefined, empty: false }}
         table={(
-          <>
+          <div style={{ flex: '1 1 0%', minHeight: 0, display: 'flex', flexDirection: 'column', width: '100%' }}>
             {semanticResult && (
-              <Card style={{ marginBottom: 16 }}>
+              <Card size="small" style={{ flex: '0 0 auto', margin: '8px 12px' }}>
                 {semanticResult.degradedToFtsOnly && (
                   <Alert
                     data-testid="si-fts-degraded-alert"
                     type="warning"
                     title={t('si.catalog.ftsDegradedAlert')}
-                    style={{ marginBottom: 12 }}
+                    style={{ marginBottom: 8 }}
                   />
                 )}
                 <Space orientation="vertical" style={{ width: '100%' }}>
@@ -223,26 +246,30 @@ export default function SiCatalogPage() {
                     {t('common.retry')}
                   </Button>
                 }
-                style={{ marginBottom: 16 }}
+                style={{ flex: '0 0 auto', margin: '8px 12px' }}
               />
             )}
 
-            <Table
+            <WorkspaceTable<SiResourceItem>
               rowKey="id"
               loading={catalogQuery.isLoading}
               dataSource={catalogQuery.data?.records ?? []}
               columns={columns}
               locale={{ emptyText: t('common.empty') }}
-              pagination={false}
             />
-          </>
+          </div>
         )}
         pagination={{
           mode: 'page',
           current: pageNo,
-          pageSize: 20,
+          pageSize,
           total: catalogQuery.data?.page.total ?? 0,
-          onChange: (next) => setPageNo(next),
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 50],
+          onChange: (next, size) => {
+            setPageNo(size === pageSize ? next : 1)
+            setPageSize(size)
+          },
         }}
       />
     </div>

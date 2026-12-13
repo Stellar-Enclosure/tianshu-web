@@ -9,7 +9,7 @@ type Props = {
 
 export default function AdminPageHeader({ title, description, extra }: Props) {
   return (
-    <Flex justify="space-between" align="flex-start" gap={16} wrap>
+    <Flex justify="space-between" align="flex-start" gap={16} wrap style={{ flex: '0 0 auto' }}>
       <div>
         <Typography.Title level={3}>{title}</Typography.Title>
         <Typography.Paragraph type="secondary">
