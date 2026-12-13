@@ -85,24 +85,24 @@ describe('App', () => {
 
   it('completes the exact callback before mounting the authenticated application', async () => {
     window.history.replaceState({}, '', '/auth/oidc/callback/tianshu-1001?code=one-use&state=test-state')
-    const callback = vi.spyOn(gatewayAuth, 'completeCallback').mockResolvedValue('/registry')
+    const callback = vi.spyOn(gatewayAuth, 'completeCallback').mockResolvedValue('/bizs')
     auth.authorized = false
     renderWithQueryClient(<App />)
     await screen.findByText('Tianshu 管理端')
     expect(callback).toHaveBeenCalledWith(expect.stringContaining('?code=one-use&state=test-state'), false)
-    expect(window.location.pathname).toBe('/registry')
+    expect(window.location.pathname).toBe('/bizs')
   })
 
-  it('renders configuration workload instances at the dedicated route', async () => {
+  it('renders business domains metadata at the dedicated route', async () => {
     auth.authorized = true
-    window.history.replaceState({}, '', '/instances')
+    window.history.replaceState({}, '', '/bizs')
     const jsonResponse = (body: unknown) => new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     })
     vi.stubGlobal('fetch', vi.fn((input) => {
       const url = String(input)
-      if (url.includes('/instances/page')) {
+      if (url.includes('/bizs/page')) {
         return Promise.resolve(jsonResponse({
           success: true,
           code: 0,
@@ -110,7 +110,7 @@ describe('App', () => {
           message: '',
           records: [],
           page: { total: 0, pageNo: 1, pageSize: 10, pages: 0, hasNext: false, hasPrevious: false },
-          traceId: 'trace-instances',
+          traceId: 'trace-bizs',
           timestamp: 1,
         }))
       }
@@ -127,7 +127,7 @@ describe('App', () => {
 
     renderWithQueryClient(<App />)
 
-    expect(await screen.findByText('配置工作负载实例')).toBeInTheDocument()
+    expect(await screen.findByText('新建业务域')).toBeInTheDocument()
   })
 
   it('binds workbench-1 port, publishes authorized catalog, hides app chrome, and rejects denied targets', async () => {
@@ -140,7 +140,7 @@ describe('App', () => {
         permissionCodes: ['TIANSHU_READ'],
       },
     }
-    window.history.replaceState({}, '', '/instances')
+    window.history.replaceState({}, '', '/bizs')
 
     let attachedPort: {
       version: string
@@ -204,11 +204,13 @@ describe('App', () => {
     })
 
     const lastCatalog = reportCatalog.mock.calls.at(-1)?.[0] as {pages: readonly {pattern: string}[]} | undefined
-    expect(lastCatalog?.pages.some((p) => p.pattern === '/registry')).toBe(true)
-    expect(lastCatalog?.pages.some((p) => p.pattern === '/cache')).toBe(false)
+    expect(lastCatalog?.pages.some((p) => p.pattern === '/bizs')).toBe(true)
+    expect(lastCatalog?.pages.some((p) => p.pattern === '/registry')).toBe(false)
+    expect(lastCatalog?.pages.some((p) => p.pattern === '/configs')).toBe(false)
+    expect(lastCatalog?.pages.some((p) => p.pattern === '/ai/prompts')).toBe(false)
     expect(lastCatalog?.pages.some((p) => p.pattern === '/login')).toBe(false)
 
-    // In workbench-1 before present(show), app does not auto-redirect to /registry or render standalone sidebar
+    // In workbench-1 before present(show), app does not auto-redirect or render standalone sidebar
     expect(screen.queryByRole('navigation', {name: '主菜单'})).not.toBeInTheDocument()
     expect(screen.queryByText('Tianshu Admin')).not.toBeInTheDocument()
 
@@ -216,19 +218,19 @@ describe('App', () => {
     const deniedResult = await attachedPort!.present({
       mode: 'show',
       navigationId: 1,
-      tabKey: '["tianshu","tianshu.page.cache"]',
-      target: {path: '/cache', search: ''},
+      tabKey: '["tianshu","tianshu.page.prompts"]',
+      target: {path: '/ai/prompts', search: ''},
       signal: new AbortController().signal,
     })
     expect(deniedResult).toEqual(expect.objectContaining({ok: false, code: 'DENIED'}))
 
-    // Present authorized route with query mounts the target page full-width
+    // Present authorized route mounts the target page full-width
     await act(async () => {
       const showResult = await attachedPort!.present({
         mode: 'show',
         navigationId: 2,
-        tabKey: '["tianshu","tianshu.page.publishTasks"]',
-        target: {path: '/publish-tasks', search: '?changeId=CHG-42'},
+        tabKey: '["tianshu","tianshu.page.bizs"]',
+        target: {path: '/bizs', search: ''},
         signal: new AbortController().signal,
       })
       expect(showResult).toEqual({ok: true})

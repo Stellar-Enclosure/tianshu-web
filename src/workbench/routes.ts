@@ -15,7 +15,7 @@ export interface TianshuRouteDefinition {
   readonly menuResourceKey?: string
   readonly navLabelKey?: string
   readonly defaultLabel: string
-  readonly groupKey?: 'runtime' | 'configuration' | 'metadata' | 'modeling' | 'ai-resources' | 'si-resources'
+  readonly groupKey?: 'metadata' | 'modeling' | 'ai-resources' | 'si-resources'
   readonly groupLabelKey?: string
   readonly defaultGroupLabel?: string
   readonly identityParams?: readonly string[]
@@ -27,82 +27,11 @@ const GROUP_LABELS: Readonly<
 > = {
   'si-resources': { labelKey: 'nav.siResources', fallback: 'Super Intelligence (SI)' },
   'ai-resources': { labelKey: 'nav.aiResources', fallback: 'AI resources' },
-  runtime: { labelKey: 'nav.runtime', fallback: 'Runtime' },
-  configuration: { labelKey: 'nav.configuration', fallback: 'Configuration' },
   metadata: { labelKey: 'nav.metadata', fallback: 'Metadata' },
   modeling: { labelKey: 'nav.enterpriseModeling', fallback: 'Enterprise Modeling Master Data' },
 }
 
 export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
-  // Runtime (matches AdminLayout menu order & groups; static before dynamic)
-  {
-    pageId: 'tianshu.page.registry',
-    pattern: '/registry',
-    pageResourceKey: 'tianshu.page.registry',
-    menuResourceKey: 'tianshu.menu.registry',
-    navLabelKey: 'nav.registry',
-    defaultLabel: 'Service registry',
-    groupKey: 'runtime',
-    groupLabelKey: GROUP_LABELS.runtime.labelKey,
-    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
-  },
-  {
-    pageId: 'tianshu.page.instances',
-    pattern: '/instances',
-    pageResourceKey: 'tianshu.page.instances',
-    menuResourceKey: 'tianshu.menu.instances',
-    navLabelKey: 'nav.instances',
-    defaultLabel: 'Configuration clients',
-    groupKey: 'runtime',
-    groupLabelKey: GROUP_LABELS.runtime.labelKey,
-    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
-  },
-  {
-    pageId: 'tianshu.page.operationLogs',
-    pattern: '/operation-logs',
-    pageResourceKey: 'tianshu.page.operationLogs',
-    menuResourceKey: 'tianshu.menu.operationLogs',
-    navLabelKey: 'nav.operationLogs',
-    defaultLabel: 'Operation logs',
-    groupKey: 'runtime',
-    groupLabelKey: GROUP_LABELS.runtime.labelKey,
-    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
-  },
-  {
-    pageId: 'tianshu.page.publishTasks',
-    pattern: '/publish-tasks',
-    pageResourceKey: 'tianshu.page.publishTasks',
-    menuResourceKey: 'tianshu.menu.publishTasks',
-    navLabelKey: 'nav.publishTasks',
-    defaultLabel: 'Publication tasks',
-    groupKey: 'runtime',
-    groupLabelKey: GROUP_LABELS.runtime.labelKey,
-    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
-    queryKeys: ['changeId'],
-  },
-  {
-    pageId: 'tianshu.page.cache',
-    pattern: '/cache',
-    pageResourceKey: 'tianshu.page.cache',
-    menuResourceKey: 'tianshu.menu.cache',
-    navLabelKey: 'nav.cache',
-    defaultLabel: 'Cache consistency',
-    groupKey: 'runtime',
-    groupLabelKey: GROUP_LABELS.runtime.labelKey,
-    defaultGroupLabel: GROUP_LABELS.runtime.fallback,
-  },
-  // Configuration
-  {
-    pageId: 'tianshu.page.configs',
-    pattern: '/configs',
-    pageResourceKey: 'tianshu.page.configs',
-    menuResourceKey: 'tianshu.menu.configs',
-    navLabelKey: 'nav.configs',
-    defaultLabel: 'Configuration resources',
-    groupKey: 'configuration',
-    groupLabelKey: GROUP_LABELS.configuration.labelKey,
-    defaultGroupLabel: GROUP_LABELS.configuration.fallback,
-  },
   // Metadata
   {
     pageId: 'tianshu.page.resourceMetadata',

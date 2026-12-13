@@ -19,16 +19,10 @@ import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/rea
 import {AuthProvider, useAuth} from './auth/AuthContext'
 import {RequireAuth} from './auth/RouteGuards'
 import AdminLayout from './layouts/AdminLayout'
-import RegistryPage from './pages/RegistryPage'
-import ConfigsPage from './pages/ConfigsPage'
 import BizsPage from './pages/BizsPage'
 import EnvPage from './pages/EnvPage'
 import AppsPage from './pages/AppsPage'
 import NamespacesPage from './pages/NamespacesPage'
-import PublishTasksPage from './pages/PublishTasksPage'
-import OperationLogsPage from './pages/OperationLogsPage'
-import CachePage from './pages/CachePage'
-import InstancesPage from './pages/InstancesPage'
 import BindingsPage from './pages/BindingsPage'
 import AiResourcesPage from './pages/AiResourcesPage'
 import AiResourceEditorPage from './pages/AiResourceEditorPage'
@@ -89,17 +83,11 @@ const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: strin
 
 const businessChildren = [
   businessPage('metadata/resources', 'tianshu.page.resourceMetadata', 'tianshu.metadata', <ResourceMetadataPage />),
-  businessPage('registry', 'tianshu.page.registry', 'tianshu.registry', <RegistryPage />),
-  businessPage('configs', 'tianshu.page.configs', 'tianshu.configs', <ConfigsPage />),
   businessPage('bizs', 'tianshu.page.bizs', 'tianshu.bizs', <BizsPage />),
   businessPage('envs', 'tianshu.page.envs', 'tianshu.envs', <EnvPage />),
   businessPage('apps', 'tianshu.page.apps', 'tianshu.apps', <AppsPage />),
   businessPage('namespaces', 'tianshu.page.namespaces', 'tianshu.namespaces', <NamespacesPage />),
   businessPage('bindings', 'tianshu.page.bindings', 'tianshu.bindings', <BindingsPage />),
-  businessPage('operation-logs', 'tianshu.page.operationLogs', 'tianshu.operationLogs', <OperationLogsPage />),
-  businessPage('publish-tasks', 'tianshu.page.publishTasks', 'tianshu.publishTasks', <PublishTasksPage />),
-  businessPage('cache', 'tianshu.page.cache', 'tianshu.cache', <CachePage />),
-  businessPage('instances', 'tianshu.page.instances', 'tianshu.instances', <InstancesPage />),
   businessPage('ai/prompts', 'tianshu.page.prompts', 'tianshu.ai.resources', <AiResourcesPage kind="PROMPT" />),
   businessPage('ai/skills', 'tianshu.page.skills', 'tianshu.ai.resources', <AiResourcesPage kind="SKILL" />),
   businessPage('ai/resources/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
@@ -122,7 +110,7 @@ function RouteI18nProvider({children}: {children: ReactNode}) {
   // one page code. Check the current route permission before warming its bundle.
   const handle = matches.map(match => match.handle as ReturnType<typeof businessPage>['handle'] | undefined)
     .reverse().find(value => value?.pageCode)
-  const permitted = useDdcPermission(handle?.resourceKey ?? 'tianshu.page.registry')
+  const permitted = useDdcPermission(handle?.resourceKey ?? 'tianshu.page.resourceMetadata')
   return <AdminI18nProvider pageCode={permitted ? handle?.pageCode : undefined}>{children}</AdminI18nProvider>
 }
 

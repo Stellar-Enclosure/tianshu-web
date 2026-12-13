@@ -45,16 +45,6 @@ const navigation: readonly EnterpriseNavigationItem[] = [
     { key: 'ai-prompts', label: 'nav.prompts', path: '/ai/prompts', icon: <FileTextOutlined /> },
     { key: 'ai-skills', label: 'nav.skills', path: '/ai/skills', icon: <FileTextOutlined /> },
   ] },
-  { key: 'runtime', label: 'nav.runtime', icon: <ClusterOutlined />, children: [
-    { key: 'registry', label: 'nav.registry', path: '/registry', icon: <ClusterOutlined /> },
-    { key: 'instances', label: 'nav.instances', path: '/instances', icon: <ClusterOutlined /> },
-    { key: 'operation-logs', label: 'nav.operationLogs', path: '/operation-logs', icon: <FileTextOutlined /> },
-    { key: 'publish-tasks', label: 'nav.publishTasks', path: '/publish-tasks', icon: <DeploymentUnitOutlined /> },
-    { key: 'cache', label: 'nav.cache', path: '/cache', icon: <DatabaseOutlined /> },
-  ] },
-  { key: 'configuration', label: 'nav.configuration', icon: <FileTextOutlined />, children: [
-    { key: 'configs', label: 'nav.configs', path: '/configs', icon: <FileTextOutlined /> },
-  ] },
   { key: 'metadata', label: 'nav.metadata', icon: <PartitionOutlined />, children: [
     {key: 'resourceMetadata', label: 'nav.resourceMetadata', path: '/metadata/resources', icon: <DatabaseOutlined />},
     { key: 'i18n', label: 'nav.i18n', path: '/metadata/i18n', icon: <FileTextOutlined /> },

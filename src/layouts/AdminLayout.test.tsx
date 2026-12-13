@@ -40,16 +40,14 @@ const setViewport = (width: number) => {
   })
 }
 
-const renderLayout = (path = '/registry', embedded = false) => {
+const renderLayout = (path = '/bizs', embedded = false) => {
   ;(window as WujieTestWindow).$wujie = embedded ? {props: {embedded: true}} : undefined
   return render(
     <AntdApp>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/" element={<AdminLayout />}>
-            <Route path="registry" element={<div>注册页内容</div>} />
-            <Route path="operation-logs" element={<div>audit page</div>} />
-            <Route path="instances" element={<div>实例页内容</div>} />
+            <Route path="bizs" element={<div>业务域页内容</div>} />
             <Route path="metadata/i18n" element={<div>页面多语种内容</div>} />
           </Route>
         </Routes>
@@ -69,12 +67,13 @@ afterEach(() => {
 })
 
 describe('AdminLayout', () => {
-  it('keeps Tianshu runtime and metadata navigation when embedded', () => {
+  it('keeps Tianshu metadata navigation and omits migrated runtime/configuration groups when embedded', () => {
     setViewport(1280)
-    renderLayout('/registry', true)
+    renderLayout('/bizs', true)
 
-    expect(screen.getByText('运行状态')).toBeInTheDocument()
     expect(screen.getByText('元数据管理')).toBeInTheDocument()
+    expect(screen.queryByText('运行状态')).not.toBeInTheDocument()
+    expect(screen.queryByText('配置管理')).not.toBeInTheDocument()
     expect(screen.queryByText('Tianshu Admin')).not.toBeInTheDocument()
   })
 
@@ -85,37 +84,18 @@ describe('AdminLayout', () => {
     expect(screen.getByText('Tianshu Admin')).toBeInTheDocument()
     expect(screen.getByRole('navigation', {name: '主菜单'})).toBeInTheDocument()
     expect(screen.queryByRole('menu', {name: '主导航'})).not.toBeInTheDocument()
-    expect(screen.getByText('服务注册')).toBeInTheDocument()
+    expect(screen.getByText('业务域')).toBeInTheDocument()
     expect(screen.getByText('Tianshu 已连接')).toBeInTheDocument()
     expect(screen.getByText('Mario')).toBeInTheDocument()
-    expect(screen.getByText('注册页内容')).toBeInTheDocument()
+    expect(screen.getByText('业务域页内容')).toBeInTheDocument()
     expect(screen.getByText('版本 v0.0.1')).toBeInTheDocument()
-  })
-
-  it('shows and highlights operation logs only after the dedicated read grant', () => {
-    setViewport(1280)
-    const view = renderLayout()
-    expect(screen.queryByText('操作日志')).not.toBeInTheDocument()
-    view.unmount()
-    audit.allowed = true
-    renderLayout('/operation-logs')
-    expect(screen.getByText('操作日志').closest('.ant-menu-item')).toHaveClass('ant-menu-item-selected')
   })
 
   it('highlights the navigation item matching the current route', () => {
     setViewport(1280)
     renderLayout()
 
-    expect(screen.getByText('服务注册').closest('.ant-menu-item'))
-      .toHaveClass('ant-menu-item-selected')
-  })
-
-  it('shows configuration client instances under runtime and highlights it', () => {
-    setViewport(1280)
-    renderLayout('/instances')
-
-    expect(screen.getByText('配置客户端实例')).toBeInTheDocument()
-    expect(screen.getByText('配置客户端实例').closest('.ant-menu-item'))
+    expect(screen.getByText('业务域').closest('.ant-menu-item'))
       .toHaveClass('ant-menu-item-selected')
   })
 

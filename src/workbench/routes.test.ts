@@ -14,14 +14,11 @@ import {
   matchTianshuRoute,
   tianshuWorkbenchRoutes,
 } from './routes'
-import RegistryPage from '../pages/RegistryPage'
 import BizsPage from '../pages/BizsPage'
 import EnvPage from '../pages/EnvPage'
 import AppsPage from '../pages/AppsPage'
 import NamespacesPage from '../pages/NamespacesPage'
 import BindingsPage from '../pages/BindingsPage'
-import CachePage from '../pages/CachePage'
-import InstancesPage from '../pages/InstancesPage'
 import AiResourcesPage from '../pages/AiResourcesPage'
 import SiCatalogPage from '../pages/SiCatalogPage'
 import SiEnvMatrixPage from '../pages/SiEnvMatrixPage'
@@ -75,17 +72,11 @@ const evaluatorFor = (snapshot: ReturnType<typeof permissionSnapshot>) => ({
 })
 
 const SPEC_TIANSHU_PATTERNS = [
-  '/registry',
-  '/configs',
   '/bizs',
   '/envs',
   '/apps',
   '/namespaces',
   '/bindings',
-  '/publish-tasks',
-  '/operation-logs',
-  '/cache',
-  '/instances',
   '/ai/prompts',
   '/ai/skills',
   '/ai/resources/:id',
@@ -104,26 +95,14 @@ const SPEC_TIANSHU_PATTERNS = [
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 26 administration templates and excludes login/oauth callbacks', () => {
+  it('registers all 20 metadata/modeling/AI/SI templates and excludes migrated runtime/configuration and oauth callbacks', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(26)
+    expect(patterns).toHaveLength(20)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
+    expect(patterns).not.toContain('/registry')
+    expect(patterns).not.toContain('/configs')
     expect(patterns.some((pattern) => pattern.includes('oidc/callback'))).toBe(false)
-
-    const publishTasks = tianshuWorkbenchRoutes.find((route) => route.pattern === '/publish-tasks')
-    expect(publishTasks?.queryKeys).toContain('changeId')
-  })
-
-  it('exposes operation logs only with their dedicated audit read permission', () => {
-    const base = permissionSnapshot('1001')
-    expect(buildTianshuCatalogPages(evaluatorFor(base)).some(page => page.pattern === '/operation-logs')).toBe(false)
-    const audit = {...base, permissionCodes: [...base.permissionCodes, 'TIANSHU_OPERATION_LOG_READ']}
-    const pages = buildTianshuCatalogPages(evaluatorFor(audit))
-    expect(pages.find(page => page.pattern === '/operation-logs')).toMatchObject({
-      pageId: 'tianshu.page.operationLogs', groupKey: 'runtime',
-    })
-    expect(matchTianshuRoute('/operation-logs')?.route.pageResourceKey).toBe('tianshu.page.operationLogs')
   })
 
   it('prefers static /si/resources/new over /si/resources/:id and preserves wide string IDs', () => {
@@ -144,8 +123,8 @@ describe('tianshu workbench routes', () => {
     const fullSnapshot = permissionSnapshot('1001')
     const fullEvaluator = evaluatorFor(fullSnapshot)
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
-    expect(allPages).toHaveLength(25)
-    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(22)
+    expect(allPages).toHaveLength(20)
+    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(17)
     expect(allPages.find((page) => page.pattern === '/si/resources/new')?.groupKey).toBeUndefined()
 
     const readOnlySnapshot = {
@@ -154,8 +133,8 @@ describe('tianshu workbench routes', () => {
     }
     const readOnlyEvaluator = evaluatorFor(readOnlySnapshot)
     const readOnlyPages = buildTianshuCatalogPages(readOnlyEvaluator, (key, fallback) => fallback ?? key)
-    expect(readOnlyPages.some((page) => page.pattern === '/registry')).toBe(true)
-    expect(readOnlyPages.some((page) => page.pattern === '/cache')).toBe(false)
+    expect(readOnlyPages.some((page) => page.pattern === '/bizs')).toBe(true)
+    expect(readOnlyPages.some((page) => page.pattern === '/registry')).toBe(false)
     expect(readOnlyPages.some((page) => page.pattern === '/ai/prompts')).toBe(false)
     expect(readOnlyPages.some((page) => page.pattern === '/si/catalog')).toBe(false)
 
@@ -222,14 +201,11 @@ describe('tianshu remaining pages workbench integration', () => {
   }
 
   it.each([
-    { label: 'RegistryPage', path: '/registry', pattern: '/registry', element: createElement(RegistryPage) },
     { label: 'BizsPage', path: '/bizs', pattern: '/bizs', element: createElement(BizsPage) },
     { label: 'EnvPage', path: '/envs', pattern: '/envs', element: createElement(EnvPage) },
     { label: 'AppsPage', path: '/apps', pattern: '/apps', element: createElement(AppsPage) },
     { label: 'NamespacesPage', path: '/namespaces', pattern: '/namespaces', element: createElement(NamespacesPage) },
     { label: 'BindingsPage', path: '/bindings', pattern: '/bindings', element: createElement(BindingsPage) },
-    { label: 'CachePage', path: '/cache', pattern: '/cache', element: createElement(CachePage) },
-    { label: 'InstancesPage', path: '/instances', pattern: '/instances', element: createElement(InstancesPage) },
     { label: 'AiResourcesPage (PROMPT)', path: '/ai/prompts', pattern: '/ai/prompts', element: createElement(AiResourcesPage, { kind: 'PROMPT' }) },
     { label: 'SiCatalogPage', path: '/si/catalog', pattern: '/si/catalog', element: createElement(SiCatalogPage) },
     { label: 'ResourceMetadataPage', path: '/metadata/resources', pattern: '/metadata/resources', element: createElement(ResourceMetadataPage) },
