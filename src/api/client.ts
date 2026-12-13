@@ -1,6 +1,6 @@
 import {ApiError, createHttpClient, PublicOAuthError} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {gatewayAuth} from '../auth/gatewayAuth'
-import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
+import {readTianquanAccessToken, TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import type {PermissionSnapshot, PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import type {PageResultRecord, ResultEnvelope} from './types'
 
@@ -13,24 +13,6 @@ export type DdcRequestContext = Readonly<{
 }>
 
 const TENANT_HEADER = 'X-Egon-Tianshu-Tenant'
-const TIANQUAN_TOKEN_KEY = 'stellar.tianquan.access_token'
-
-function readTianquanAccessToken(): string | null {
-  try {
-    const direct = localStorage.getItem(TIANQUAN_TOKEN_KEY)
-    if (direct) return direct
-  } catch {
-    // Ignore storage restriction
-  }
-  try {
-    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-      return window.parent.localStorage.getItem(TIANQUAN_TOKEN_KEY)
-    }
-  } catch {
-    // Ignore cross-origin parent restriction
-  }
-  return null
-}
 
 function tianquanApiBaseUrl(): string {
   const configured = (import.meta.env.VITE_BASE_PATH ?? '/').replace(/\/$/, '')

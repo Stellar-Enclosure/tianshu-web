@@ -1,4 +1,4 @@
-const TOKEN_STORAGE_KEY = 'stellar.tianquan.access_token'
+import {readTianquanAccessToken} from '../auth/tianquanSession'
 
 export type ModelingScope = 'TENANT' | 'PLATFORM'
 
@@ -152,22 +152,7 @@ export async function modelingRequest<T>(
   const qs = params.toString()
   const url = `${modelingBasePrefix()}${path}${qs ? `?${qs}` : ''}`
   const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = (() => {
-    try {
-      const direct = localStorage.getItem(TOKEN_STORAGE_KEY)
-      if (direct) return direct
-    } catch {
-      // Ignore storage access restrictions
-    }
-    try {
-      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
-        return window.parent.localStorage.getItem(TOKEN_STORAGE_KEY)
-      }
-    } catch {
-      // Ignore cross-origin parent access
-    }
-    return null
-  })()
+  const token = readTianquanAccessToken()
   if (token) {
     headers.Authorization = `Bearer ${token}`
   }

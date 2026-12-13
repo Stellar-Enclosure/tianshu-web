@@ -6,7 +6,7 @@ import {isPermissionSnapshot, snapshotContext, type PermissionSnapshot, type Per
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
 import {gatewayAuth} from './gatewayAuth'
-import {TIANQUAN_SESSION_ISSUER} from './tianquanSession'
+import {ensureTianquanAccessToken, TIANQUAN_SESSION_ISSUER} from './tianquanSession'
 import {
   beginDdcSession,
   isCurrentDdcSession,
@@ -53,7 +53,6 @@ type AuthContextValue = {
   refreshAuthorization: () => void
 }
 
-const TIANQUAN_TOKEN_KEY = 'stellar.tianquan.access_token'
 const TIANQUAN_FALLBACK_PERMS = [
   'TIANSHU_READ',
   'TIANSHU_WRITE',
@@ -76,27 +75,10 @@ const TIANQUAN_FALLBACK_PERMS = [
   'TIANSHU_SI_INDEX_MANAGE',
 ] as const
 
-function readTianquanToken(): string | null {
-  try {
-    const direct = localStorage.getItem(TIANQUAN_TOKEN_KEY)
-    if (direct) return direct
-  } catch {
-    // Ignore storage access restrictions
-  }
-  try {
-    if (window.parent && window.parent !== window) {
-      return window.parent.localStorage.getItem(TIANQUAN_TOKEN_KEY)
-    }
-  } catch {
-    // Ignore cross-origin parent access
-  }
-  return null
-}
-
 async function loadTianquanSessionAuthorization(
   signal?: AbortSignal,
 ): Promise<{ auth: TianshuAuthorization; superAdmin: boolean } | null> {
-  const token = readTianquanToken()
+  const token = await ensureTianquanAccessToken(signal)
   if (!token) return null
   const resp = await fetch('/tianquan/api/v1/tianquan/me/permissions', {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -163,6 +145,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const unsavedChangesGuards = useRef(new Set<UnsavedChangesGuard>())
   const sessionTransitionPending = useRef(false)
   const pendingLogin = useRef<AbortController | null>(null)
+  const latestExpiresAt = useRef(0)
   const identity = authorization?.identity.subject ?? ''
   const tenantId = authorization?.identity.tenantId ?? ''
   const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
@@ -326,7 +309,6 @@ export function AuthProvider({children}: {children: ReactNode}) {
     }
   }, [beginSession, loadBootstrap, queryClient])
 
-  const latestExpiresAt = useRef(0)
   useEffect(() => {
     if (!authorization) return
     const expiresAt = Date.parse(authorization.snapshot.snapshotExpiresAt)
