@@ -236,5 +236,40 @@ describe('App', () => {
       expect(showResult).toEqual({ok: true})
     })
     expect(screen.queryByRole('navigation', {name: '主菜单'})).not.toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-region="table"], .ant-table-wrapper')).toBeInTheDocument())
+
+    // Closing an inactive sibling/child tab with a prefix-matching pageId must NOT blank out the active /bizs page
+    await act(async () => {
+      const closeOtherResult = await attachedPort!.present({
+        mode: 'close',
+        navigationId: 3,
+        tabKey: '["tianshu","tianshu.page.bizs.detail","biz-1"]',
+        guardRevision: 0,
+        signal: new AbortController().signal,
+      })
+      expect(closeOtherResult).toEqual({ok: true})
+    })
+    expect(document.querySelector('[data-region="table"], .ant-table-wrapper')).toBeInTheDocument()
+
+    // Closing the active tab followed by presenting /bizs again transitions cleanly without blank page
+    await act(async () => {
+      const closeActiveResult = await attachedPort!.present({
+        mode: 'close',
+        navigationId: 4,
+        tabKey: '["tianshu","tianshu.page.bizs"]',
+        guardRevision: 0,
+        signal: new AbortController().signal,
+      })
+      expect(closeActiveResult).toEqual({ok: true})
+      const reopenResult = await attachedPort!.present({
+        mode: 'show',
+        navigationId: 5,
+        tabKey: '["tianshu","tianshu.page.bizs"]',
+        target: {path: '/bizs', search: ''},
+        signal: new AbortController().signal,
+      })
+      expect(reopenResult).toEqual({ok: true})
+    })
+    await waitFor(() => expect(document.querySelector('[data-region="table"], .ant-table-wrapper')).toBeInTheDocument())
   })
 })
