@@ -73,7 +73,11 @@ const evaluatorFor = (snapshot: ReturnType<typeof permissionSnapshot>) => ({
 
 const SPEC_TIANSHU_PATTERNS = [
   '/si/agents',
+  '/si/agents/new',
+  '/si/agents/:id',
   '/si/mcps',
+  '/si/mcps/new',
+  '/si/mcps/:id',
   '/si/resources/new',
   '/si/resources/:id',
   '/ai/prompts',
@@ -92,9 +96,9 @@ const SPEC_TIANSHU_PATTERNS = [
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 17 metadata/modeling/AI/SI templates and excludes retired and migrated routes', () => {
+  it('registers all 21 metadata/modeling/AI/SI templates and excludes retired and migrated routes', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(17)
+    expect(patterns).toHaveLength(21)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
     expect(patterns).not.toContain('/registry')
@@ -125,7 +129,7 @@ describe('tianshu workbench routes', () => {
     const fullSnapshot = permissionSnapshot('1001')
     const fullEvaluator = evaluatorFor(fullSnapshot)
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
-    expect(allPages).toHaveLength(17)
+    expect(allPages).toHaveLength(21)
     expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(14)
     expect(allPages.find((page) => page.pattern === '/si/resources/new')?.groupKey).toBeUndefined()
 

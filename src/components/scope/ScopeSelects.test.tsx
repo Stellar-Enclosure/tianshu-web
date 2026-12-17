@@ -48,29 +48,23 @@ describe('ScopeSelects', () => {
   })
 
   it('renders four level selects with cascade clearing', async () => {
-    mockScopeEndpoints(['pay-biz'], ['orders-app'], ['default'], ['dev'])
+    mockScopeEndpoints(['pay-biz', 'risk-biz'], ['orders-app', 'billing-app'], ['default'], ['dev', 'test'])
 
     const value: ScopeValue = { bizCode: '', namespaceCode: '', env: '', appCode: '' }
     const onChange = vi.fn((next: ScopeValue) => Object.assign(value, next))
 
     renderWithQueryClient(<ScopeSelects value={value} onChange={onChange} />)
-    await waitFor(() => expect(screen.getAllByText('请选择或输入业务域').length).toBeGreaterThan(0))
+    await waitFor(() => expect(screen.getAllByText('请选择业务域').length).toBeGreaterThan(0))
 
-    // 输入新业务域：清空所有下级
+    // 单选模式（非 tags+maxCount=1），所有下拉框支持直接从元数据列表检索选择
+    expect(document.querySelectorAll('.ant-select-multiple')).toHaveLength(0)
+
+    // 打开业务域下拉，能看到全部元数据选项
+    fireEvent.mouseDown(scopeInputs()[0])
+    expect((await screen.findAllByText('pay-biz（pay-biz）')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('risk-biz（risk-biz）')).length).toBeGreaterThan(0)
     typeAndEnter(scopeInputs()[0], 'pay-biz')
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ bizCode: 'pay-biz', namespaceCode: '', env: '', appCode: '' }))
-
-    // 输入命名空间
-    typeAndEnter(scopeInputs()[1], 'default')
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ namespaceCode: 'default', env: '', appCode: '' }))
-
-    // 输入环境
-    typeAndEnter(scopeInputs()[2], 'dev')
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ env: 'dev', appCode: '' }))
-
-    // 输入应用
-    typeAndEnter(scopeInputs()[3], 'orders-app')
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ appCode: 'orders-app' }))
   })
 
   it('loads namespace, env and app options by the selected parent scope', async () => {
@@ -127,9 +121,9 @@ describe('ScopeSelects', () => {
     renderWithQueryClient(<Harness />)
     await waitFor(() => expect(screen.getAllByText(/pay-biz/).length).toBeGreaterThan(0))
 
-    // 换业务域（maxCount=1 需先移除 tag 再输入）
-    const removeButton = document.querySelector('.ant-select-selection-item-remove') as HTMLElement
-    fireEvent.click(removeButton)
+    // 单选模式可直接切换业务域，无需先删除旧标签
+    fireEvent.mouseDown(scopeInputs()[0])
+    expect((await screen.findAllByText('risk-biz（risk-biz）')).length).toBeGreaterThan(0)
     typeAndEnter(scopeInputs()[0], 'risk-biz')
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ bizCode: 'risk-biz', namespaceCode: '', env: '', appCode: '' }))
   })

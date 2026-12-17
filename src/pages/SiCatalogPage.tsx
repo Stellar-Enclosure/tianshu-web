@@ -10,6 +10,7 @@ import type { SiEnvMatrixItem, SiLifecycleStatus, SiResourceItem, SiResourceKind
 import AdminPageHeader from '../components/page/AdminPageHeader'
 import AppSelect from '../components/scope/AppSelect'
 import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
 import { formatTime } from '../lib/query'
@@ -19,9 +20,14 @@ export const siCatalogMessages = defineMessages([
   { pageCode: 'tianshu.si', key: 'si.catalog.title', defaultLocale: 'zh-CN', defaults: { 'zh-CN': '超级智能资产目录', 'en-US': 'SI Resource Catalog' } },
 ])
 
-const ENV_OPTIONS = ['dev', 'test', 'staging', 'prod'].map((env) => ({ value: env, label: env }))
 const KIND_OPTIONS = ['AGENT', 'MCP', 'PROMPT', 'SKILL'].map((k) => ({ value: k, label: k }))
 const STATUS_OPTIONS = ['DRAFT', 'PUBLISHED', 'DEPRECATED', 'ARCHIVED'].map((s) => ({ value: s, label: s }))
+
+const editorPathFor = (kind: SiResourceKind, id: number): string => {
+  if (kind === 'AGENT') return `/si/agents/${id}`
+  if (kind === 'MCP') return `/si/mcps/${id}`
+  return `/si/resources/${id}`
+}
 
 type Props = {
   fixedKind?: SiResourceKind
@@ -175,7 +181,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
       fieldType: 'text',
       render: (val: string) => <Typography.Text code>{val}</Typography.Text>,
     },
-    { title: t('si.matrix.envCol'), dataIndex: 'envCode', key: 'envCode', fieldType: 'enum', filterOptions: ENV_OPTIONS },
+    { title: t('si.matrix.envCol'), dataIndex: 'envCode', key: 'envCode', fieldType: 'enum' },
     {
       title: t('common.status'),
       dataIndex: 'lifecycleStatus',
@@ -197,7 +203,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
       isAction: true,
       render: (_: unknown, record: SiResourceItem) => (
         <Space>
-          <Button size="small" onClick={() => navigate(`/si/resources/${record.id}`)}>
+          <Button size="small" onClick={() => navigate(editorPathFor(record.kind, record.id))}>
             {t('common.edit')}
           </Button>
           <Button size="small" onClick={() => setMatrixTarget(record)}>
@@ -306,14 +312,12 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
                   onChange={(next) => { setAppCode(next); setPageNo(1) }}
                 />
               </span>
-              <Select
-                allowClear
-                placeholder={t('si.catalog.envPlaceholder')}
-                style={{ width: 130 }}
-                value={envCode}
-                onChange={(v) => { setEnvCode(v); setPageNo(1) }}
-                options={ENV_OPTIONS}
-              />
+              <span style={{ width: 170, display: 'inline-block' }}>
+                <EnvSelect
+                  value={envCode ?? ''}
+                  onChange={(next) => { setEnvCode(next || undefined); setPageNo(1) }}
+                />
+              </span>
               {!fixedKind && (
                 <Select
                   allowClear
@@ -364,7 +368,13 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
             resourceKey="tianshu.button.SiCatalogPage.write"
             type="primary"
             data-testid="si-create-btn"
-            onClick={() => navigate(fixedKind ? `/si/resources/new?kind=${fixedKind}` : '/si/resources/new')}
+            onClick={() => navigate(
+              fixedKind === 'AGENT'
+                ? '/si/agents/new'
+                : fixedKind === 'MCP'
+                  ? '/si/mcps/new'
+                  : '/si/resources/new',
+            )}
           >
             {createLabel}
           </PermissionButton>
@@ -387,7 +397,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
                     <Card key={hit.resource.resourceKey} size="small">
                       <Space>
                         <Tag color="geekblue">{t('si.catalog.rankBadge', { rank: hit.rank })}</Tag>
-                        <Button type="link" onClick={() => navigate(`/si/resources/${hit.resource.resourceId}`)}>
+                        <Button type="link" onClick={() => navigate(editorPathFor(hit.resource.kind, hit.resource.resourceId))}>
                           {hit.resource.resourceKey}
                         </Button>
                         <span>{hit.resource.displayName}</span>

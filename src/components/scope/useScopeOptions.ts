@@ -26,25 +26,32 @@ export const withParams = (
 
 const toOptions = (data: unknown, t: AdminTranslate): ScopeOption[] => {
   if (!Array.isArray(data)) return []
-  return data.map((item) => {
-    if (typeof item === 'string') return { value: item, label: item }
-    const record = item as Record<string, unknown>
-    const name = String(
-      record.bizName
-        ?? record.appName
-        ?? record.namespace
-        ?? record.description
-        ?? '',
-    ).trim()
-    const code = String(
-      record.appCode
-        ?? record.namespaceCode
-        ?? record.envCode
-        ?? record.bizCode
-        ?? '',
-    )
-    return { value: code, label: name ? t('scope.optionLabel', {code, name}) : code }
-  })
+  return data
+    .filter((item) => {
+      if (typeof item === 'string') return true
+      const record = item as Record<string, unknown>
+      return record.enabled !== false
+    })
+    .map((item) => {
+      if (typeof item === 'string') return { value: item, label: item }
+      const record = item as Record<string, unknown>
+      const name = String(
+        record.bizName
+          ?? record.appName
+          ?? record.namespace
+          ?? record.description
+          ?? '',
+      ).trim()
+      const code = String(
+        record.appCode
+          ?? record.namespaceCode
+          ?? record.envCode
+          ?? record.bizCode
+          ?? '',
+      )
+      return { value: code, label: name ? t('scope.optionLabel', {code, name}) : code }
+    })
+    .filter((option) => option.value !== '')
 }
 
 export function useScopeOption(path: string) {
@@ -53,5 +60,7 @@ export function useScopeOption(path: string) {
     queryKey: scopeOptionKey(path),
     queryFn: ({ signal }) => ddcApi<unknown>(path, { signal }),
     select: (data) => toOptions(data, t),
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 }

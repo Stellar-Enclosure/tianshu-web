@@ -24,6 +24,8 @@ import AppsPage from './pages/AppsPage'
 import AiResourcesPage from './pages/AiResourcesPage'
 import AiResourceEditorPage from './pages/AiResourceEditorPage'
 import SiCatalogPage from './pages/SiCatalogPage'
+import AgentEditorPage from './pages/AgentEditorPage'
+import McpEditorPage from './pages/McpEditorPage'
 import SiResourceEditorPage from './pages/SiResourceEditorPage'
 import I18nPage from './pages/I18nPage'
 import {
@@ -79,7 +81,11 @@ const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: strin
 
 const businessChildren = [
   businessPage('si/agents', 'tianshu.page.siAgents', 'tianshu.si', <SiCatalogPage key="AGENT" fixedKind="AGENT" />),
+  businessPage('si/agents/new', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage key="AGENT_NEW" />),
+  businessPage('si/agents/:id', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage />),
   businessPage('si/mcps', 'tianshu.page.siMcps', 'tianshu.si', <SiCatalogPage key="MCP" fixedKind="MCP" />),
+  businessPage('si/mcps/new', 'tianshu.page.siMcps', 'tianshu.si', <McpEditorPage key="MCP_NEW" />),
+  businessPage('si/mcps/:id', 'tianshu.page.siMcps', 'tianshu.si', <McpEditorPage />),
   {path: 'si/catalog', element: <Navigate to="/si/agents" replace />},
   businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),

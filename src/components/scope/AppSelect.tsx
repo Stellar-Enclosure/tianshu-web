@@ -12,12 +12,12 @@ type Props = {
   placeholder?: string
 }
 
-const toArray = (value?: string): string[] => (value ? [value] : [])
-
-const toValue = (values: string[]): string => values[0] ?? ''
-
-const filterOption: SelectProps['filterOption'] = (input, option) =>
-  String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())
+const filterOption: SelectProps['filterOption'] = (input, option) => {
+  const needle = input.trim().toLowerCase()
+  if (!needle) return true
+  return String(option?.value ?? '').toLowerCase().includes(needle)
+    || String(option?.label ?? '').toLowerCase().includes(needle)
+}
 
 export default function AppSelect({ value, onChange, bizCode = '', namespaceCode = '', env = '', disabled, placeholder }: Props) {
   const {t} = usePageMessages('common')
@@ -27,13 +27,11 @@ export default function AppSelect({ value, onChange, bizCode = '', namespaceCode
   ))
   const apps = query.data ?? []
   return (
-    <Select
+    <Select<string>
       allowClear
-      mode="tags"
-      maxCount={1}
       showSearch
-      value={toArray(value)}
-      onChange={(values) => onChange?.(toValue(values))}
+      value={value || undefined}
+      onChange={(next) => onChange?.(next ?? '')}
       options={apps.map((option) => ({ value: option.value, label: option.label }))}
       filterOption={filterOption}
       loading={query.isFetching}

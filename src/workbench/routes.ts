@@ -84,6 +84,32 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     identityParams: ['id'],
   },
   {
+    pageId: 'tianshu.page.siAgents.new',
+    pattern: '/si/agents/new',
+    pageResourceKey: 'tianshu.page.siAgents',
+    defaultLabel: 'Register Agent',
+  },
+  {
+    pageId: 'tianshu.page.siAgents.detail',
+    pattern: '/si/agents/:id',
+    pageResourceKey: 'tianshu.page.siAgents',
+    defaultLabel: 'Edit Agent',
+    identityParams: ['id'],
+  },
+  {
+    pageId: 'tianshu.page.siMcps.new',
+    pattern: '/si/mcps/new',
+    pageResourceKey: 'tianshu.page.siMcps',
+    defaultLabel: 'Register MCP Server',
+  },
+  {
+    pageId: 'tianshu.page.siMcps.detail',
+    pattern: '/si/mcps/:id',
+    pageResourceKey: 'tianshu.page.siMcps',
+    defaultLabel: 'Edit MCP Server',
+    identityParams: ['id'],
+  },
+  {
     pageId: 'tianshu.page.siEditor.new',
     pattern: '/si/resources/new',
     pageResourceKey: 'tianshu.page.siEditor',

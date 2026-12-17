@@ -9,25 +9,23 @@ type Props = {
   placeholder?: string
 }
 
-const toArray = (value?: string): string[] => (value ? [value] : [])
-
-const toValue = (values: string[]): string => values[0] ?? ''
-
-const filterOption: SelectProps['filterOption'] = (input, option) =>
-  String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())
+const filterOption: SelectProps['filterOption'] = (input, option) => {
+  const needle = input.trim().toLowerCase()
+  if (!needle) return true
+  return String(option?.value ?? '').toLowerCase().includes(needle)
+    || String(option?.label ?? '').toLowerCase().includes(needle)
+}
 
 export default function BizSelect({ value, onChange, disabled, placeholder }: Props) {
   const {t} = usePageMessages('common')
   const query = useScopeOption('/api/v1/tianshu/bizs')
   const bizs = query.data ?? []
   return (
-    <Select
+    <Select<string>
       allowClear
-      mode="tags"
-      maxCount={1}
       showSearch
-      value={toArray(value)}
-      onChange={(values) => onChange?.(toValue(values))}
+      value={value || undefined}
+      onChange={(next) => onChange?.(next ?? '')}
       options={bizs.map((option) => ({ value: option.value, label: option.label }))}
       filterOption={filterOption}
       loading={query.isFetching}

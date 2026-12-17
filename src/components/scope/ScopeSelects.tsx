@@ -54,7 +54,7 @@ export default function ScopeSelects({
         </span>
       )}
       {includeEnv && (
-        <span style={{ width: 140, display: 'inline-block' }}>
+        <span style={{ width: 180, display: 'inline-block' }}>
           <EnvSelect
             value={value.env}
             bizCode={includeNamespace ? value.bizCode : ''}

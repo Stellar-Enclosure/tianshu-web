@@ -10,12 +10,12 @@ type Props = {
   placeholder?: string
 }
 
-const toArray = (value?: string): string[] => (value ? [value] : [])
-
-const toValue = (values: string[]): string => values[0] ?? ''
-
-const filterOption: SelectProps['filterOption'] = (input, option) =>
-  String(option?.value ?? '').toLowerCase().includes(input.toLowerCase())
+const filterOption: SelectProps['filterOption'] = (input, option) => {
+  const needle = input.trim().toLowerCase()
+  if (!needle) return true
+  return String(option?.value ?? '').toLowerCase().includes(needle)
+    || String(option?.label ?? '').toLowerCase().includes(needle)
+}
 
 export default function NamespaceSelect({ value, onChange, bizCode = '', disabled, placeholder }: Props) {
   const {t} = usePageMessages('common')
@@ -25,12 +25,11 @@ export default function NamespaceSelect({ value, onChange, bizCode = '', disable
   ))
   const namespaces = query.data ?? []
   return (
-    <Select
-      mode="tags"
-      maxCount={1}
+    <Select<string>
+      allowClear
       showSearch
-      value={toArray(value)}
-      onChange={(values) => onChange?.(toValue(values))}
+      value={value || undefined}
+      onChange={(next) => onChange?.(next ?? '')}
       options={namespaces.map((option) => ({ value: option.value, label: option.label }))}
       filterOption={filterOption}
       loading={query.isFetching}
