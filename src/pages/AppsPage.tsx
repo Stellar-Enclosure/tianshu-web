@@ -260,6 +260,8 @@ export default function AppsPage() {
           <Space wrap>
             <ScopeSelects
               value={draft}
+              includeNamespace={false}
+              includeEnv={false}
               includeApp={false}
               onChange={(scope) => setDraft({ ...draft, ...scope })}
             />

@@ -47,9 +47,6 @@ const scopeFromSearch = (params: URLSearchParams): ScopeValue => ({
   appCode: params.get('appCode') ?? '',
 })
 
-const scopeIsComplete = (scope: ScopeValue): boolean =>
-  Object.values(scope).every((value) => value.trim() !== '')
-
 const pageNumberFromSearch = (params: URLSearchParams): number => {
   const value = Number(params.get('pageNo') ?? 1)
   return Number.isSafeInteger(value) && value > 0 ? value : 1
@@ -85,7 +82,8 @@ function AiResourcesPageInner({ kind }: Props) {
   const [draftScope, setDraftScope] = useState(() => scopeFromSearch(searchParams))
   const [resourceKeyPrefix, setResourceKeyPrefix] = useState(searchParams.get('resourceKeyPrefix') ?? '')
   const [createOpen, setCreateOpen] = useState(false)
-  const [createFailure, setCreateFailure] = useState<{ error: unknown }>()
+  const [createScope, setCreateScope] = useState<ScopeValue>(() => scopeFromSearch(searchParams))
+  const [createFailure, setCreateFailure] = useState<{ error?: unknown; messageText?: string }>()
   const [resourceKey, setResourceKey] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [description, setDescription] = useState('')
@@ -95,19 +93,18 @@ function AiResourcesPageInner({ kind }: Props) {
   const submittedScope = useMemo(() => scopeFromSearch(searchParams), [searchParams])
   const pageNo = pageNumberFromSearch(searchParams)
   const params: DdcAiResourcePageParams = {
-    ...submittedScope,
+    ...(submittedScope.bizCode.trim() ? { bizCode: submittedScope.bizCode.trim() } : {}),
+    ...(submittedScope.namespaceCode.trim() ? { namespaceCode: submittedScope.namespaceCode.trim() } : {}),
+    ...(submittedScope.env.trim() ? { env: submittedScope.env.trim() } : {}),
+    ...(submittedScope.appCode.trim() ? { appCode: submittedScope.appCode.trim() } : {}),
     kind,
     resourceKeyPrefix: searchParams.get('resourceKeyPrefix') || undefined,
     pageNo,
     pageSize: PAGE_SIZE,
   }
-  const completeScope = scopeIsComplete(submittedScope)
   const resourcesQuery = useQuery({
-    queryKey: completeScope
-      ? ddcAiQueryKeys.resources(params)
-      : [...ddcAiQueryKeys.all(), 'resources', 'scope-required', kind],
+    queryKey: ddcAiQueryKeys.resources(params),
     queryFn: ({ signal }) => pageAiResources(params, { signal }),
-    enabled: completeScope,
   })
 
   const createMutation = useMutation({
@@ -145,6 +142,12 @@ function AiResourcesPageInner({ kind }: Props) {
 
   const openCreate = () => {
     if (!mayMutate) return
+    setCreateScope({
+      bizCode: draftScope.bizCode || submittedScope.bizCode || 'ziwei',
+      namespaceCode: draftScope.namespaceCode || submittedScope.namespaceCode || 'default',
+      env: draftScope.env || submittedScope.env || 'test',
+      appCode: draftScope.appCode || submittedScope.appCode || 'tianji',
+    })
     setResourceKey('')
     setDisplayName('')
     setDescription('')
@@ -176,6 +179,24 @@ function AiResourcesPageInner({ kind }: Props) {
       render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
     },
     { title: t('common.name'), dataIndex: 'displayName', key: 'displayName', fieldType: 'text' },
+    {
+      title: t('scope.bizLabel'),
+      key: 'bizCode',
+      fieldType: 'text',
+      render: (_: unknown, row) => <Typography.Text code>{row.scope.bizCode}</Typography.Text>,
+    },
+    {
+      title: t('scope.appLabel'),
+      key: 'appCode',
+      fieldType: 'text',
+      render: (_: unknown, row) => <Typography.Text code>{row.scope.appCode}</Typography.Text>,
+    },
+    {
+      title: t('scope.envLabel'),
+      key: 'env',
+      fieldType: 'enum',
+      render: (_: unknown, row) => <Tag>{row.scope.env}</Tag>,
+    },
     {
       title: t('common.description'),
       dataIndex: 'description',
@@ -219,6 +240,10 @@ function AiResourcesPageInner({ kind }: Props) {
 
   const submitCreate = () => {
     setCreateFailure(undefined)
+    if (!createScope.bizCode.trim() || !createScope.env.trim() || !createScope.appCode.trim()) {
+      setCreateFailure({ messageText: t('resources.scopeIncompleteCreate') })
+      return
+    }
     const draft = initialDraft(kind)
     if (kind === 'PROMPT') {
       draft.promptText = promptText
@@ -228,7 +253,12 @@ function AiResourcesPageInner({ kind }: Props) {
         : node)
     }
     createMutation.mutate({
-      scope: submittedScope,
+      scope: {
+        bizCode: createScope.bizCode.trim(),
+        namespaceCode: createScope.namespaceCode.trim() || 'default',
+        env: createScope.env.trim(),
+        appCode: createScope.appCode.trim(),
+      },
       kind,
       resourceKey,
       displayName,
@@ -245,7 +275,6 @@ function AiResourcesPageInner({ kind }: Props) {
       {!embedded && (
         <AdminPageHeader
           title={kind === 'PROMPT' ? t('resources.promptTitle') : t('resources.skillTitle')}
-          description={t('resources.description')}
         />
       )}
 
@@ -254,7 +283,7 @@ function AiResourcesPageInner({ kind }: Props) {
         preserveTableOnEmpty
         filters={(
           <Space wrap>
-            <ScopeSelects value={draftScope} onChange={setDraftScope} />
+            <ScopeSelects includeNamespace={false} value={draftScope} onChange={setDraftScope} />
             <Input
               aria-label={t('resources.keyPrefix')}
               placeholder={t('resources.keyPrefix')}
@@ -266,7 +295,6 @@ function AiResourcesPageInner({ kind }: Props) {
             />
             <Button
               type="primary"
-              disabled={!scopeIsComplete(draftScope)}
               onClick={() => updateUrl(draftScope, resourceKeyPrefix)}
             >
               {t('common.search')}
@@ -280,36 +308,40 @@ function AiResourcesPageInner({ kind }: Props) {
             </Button>
           </Space>
         )}
-        actions={completeScope && !denied && !queryFailure ? (
-          <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" type="primary" disabled={resourcesQuery.isPending} onClick={openCreate}>
+        actions={!denied ? (
+          <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" type="primary" onClick={openCreate}>
             {t('resources.createKind', { kind: t(`resources.kind.${kind}`) })}
           </PermissionButton>
         ) : undefined}
-        pageState={{ loading: false, error: undefined, empty: false }}
-        table={
-          !completeScope ? (
-            <div style={{ padding: 24 }}>
-              <Alert type="info" showIcon title={t('resources.scopeRequired')} />
-            </div>
-          ) : denied ? (
-            <div style={{ padding: 24 }}>
-              <Alert type="error" showIcon title={t('resources.readDenied')} description={formatAdminError(resourcesQuery.error, t)} />
-            </div>
-          ) : queryFailure ? (
-            <div style={{ padding: 24 }}>
-              <Alert type="error" showIcon title={t('resources.readFailed')} description={formatAdminError(resourcesQuery.error, t)} />
-            </div>
-          ) : (
-            <WorkspaceTable<DdcAiResourceSummary>
-              rowKey="id"
-              columns={columns}
-              dataSource={resourcesQuery.data?.records ?? []}
-              loading={resourcesQuery.isPending || resourcesQuery.isFetching}
-              locale={{ emptyText: t('resources.emptyKind', { kind: t(`resources.kind.${kind}`) }) }}
+        pageState={{
+          loading: false,
+          error: undefined,
+          empty: false,
+        }}
+        table={(denied || queryFailure) ? (
+          <div style={{ padding: 24 }}>
+            <Alert
+              type="error"
+              showIcon
+              title={denied ? t('resources.readDenied') : t('resources.readFailed')}
+              description={formatAdminError(resourcesQuery.error, t)}
+              action={!denied ? (
+                <Button size="small" onClick={() => { void resourcesQuery.refetch() }}>
+                  {t('common.retry')}
+                </Button>
+              ) : undefined}
             />
-          )
-        }
-        pagination={completeScope && !denied && !queryFailure ? {
+          </div>
+        ) : (
+          <WorkspaceTable<DdcAiResourceSummary>
+            rowKey="id"
+            columns={columns}
+            dataSource={resourcesQuery.data?.records ?? []}
+            loading={resourcesQuery.isPending || resourcesQuery.isFetching}
+            locale={{ emptyText: t('resources.emptyKind', { kind: t(`resources.kind.${kind}`) }) }}
+          />
+        )}
+        pagination={!denied && !queryFailure ? {
           mode: 'page',
           current: pageNo,
           pageSize: PAGE_SIZE,
@@ -317,7 +349,7 @@ function AiResourcesPageInner({ kind }: Props) {
           showSizeChanger: false,
           onChange: (nextPage) => updateUrl(submittedScope, params.resourceKeyPrefix ?? '', nextPage),
         } : undefined}
-        footer={completeScope && !denied && !queryFailure && resourcesQuery.data ? t('common.total', { total: resourcesQuery.data.page.total }) : undefined}
+        footer={!denied && !queryFailure && resourcesQuery.data ? t('common.total', { total: resourcesQuery.data.page.total }) : undefined}
       />
 
       <Modal
@@ -334,7 +366,20 @@ function AiResourcesPageInner({ kind }: Props) {
         destroyOnHidden
       >
         <Form disabled={!mayMutate} layout="vertical">
-          {createFailure && <Alert type="error" showIcon title={isForbidden(createFailure.error) ? t('resources.createDenied') : formatAdminError(createFailure.error, t)} />}
+          {createFailure && (
+            <Alert
+              type="error"
+              showIcon
+              title={
+                createFailure.messageText
+                  ?? (isForbidden(createFailure.error) ? t('resources.createDenied') : formatAdminError(createFailure.error, t))
+              }
+              style={{ marginBottom: 12 }}
+            />
+          )}
+          <Form.Item required>
+            <ScopeSelects includeNamespace={false} value={createScope} onChange={setCreateScope} />
+          </Form.Item>
           <Form.Item label={t('resources.resourceKey')} required>
             <Input
               aria-label={t('resources.resourceKey')}
@@ -363,7 +408,7 @@ function AiResourcesPageInner({ kind }: Props) {
             <Form.Item label={t('resources.promptContent')} required>
               <Input.TextArea
                 aria-label={t('resources.promptContent')}
-                rows={12}
+                rows={10}
                 value={promptText}
                 onChange={(event) => setPromptText(event.target.value)}
               />

@@ -27,6 +27,7 @@ export default function EnvSelect({ value, onChange, bizCode = '', namespaceCode
   const envs = query.data ?? []
   return (
     <Select
+      allowClear
       mode="tags"
       maxCount={1}
       showSearch

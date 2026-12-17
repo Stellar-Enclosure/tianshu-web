@@ -1,39 +1,41 @@
-import {CatalogTargetInputs, currentCatalogTarget} from '../components/scope/CatalogTargetInputs'
-import {WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {useDdcPermission} from '../permissions/access'
-import {useAdminI18n, usePageMessages} from '../i18n/AdminI18nProvider'
-import {formatAdminError} from '../i18n/errors'
+import { currentCatalogTarget } from '../components/scope/CatalogTargetInputs'
+import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { useDdcPermission } from '../permissions/access'
+import { useAdminI18n, usePageMessages } from '../i18n/AdminI18nProvider'
+import { formatAdminError } from '../i18n/errors'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Space, Tag, Typography } from 'antd'
 import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ddcI18nQueryKeys, pageI18nPages, type DdcI18nPageSummary, type DdcCatalogTarget } from '../api/i18n'
+import { ddcI18nQueryKeys, pageI18nPages, type DdcI18nPageSummary, type DdcCatalogTarget, type DdcI18nPageParams } from '../api/i18n'
 import { useAuth } from '../auth/AuthContext'
 import AdminPageHeader from '../components/page/AdminPageHeader'
 import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
 import { configuredInitialScope } from '../lib/scopeDefaults'
 import I18nPageEditor from './I18nPageEditor'
-import {initializeAdminI18n} from '../api/adminI18n'
+import { initializeAdminI18n } from '../api/adminI18n'
 
-const scopeIsComplete = (scope: ScopeValue): boolean => Object.values(scope).every((value) => value.trim() !== '')
+const emptyFilterScope: ScopeValue = { bizCode: '', namespaceCode: '', env: '', appCode: '' }
 
 function I18nPageContent() {
-  const {t} = usePageMessages('tianshu.i18n')
-  const {embedded} = useEmbeddedWorkbench()
-  const {authorization} = useAuth()
+  const { t } = usePageMessages('tianshu.i18n')
+  const { embedded } = useEmbeddedWorkbench()
+  const { authorization } = useAuth()
   const mayWrite = useDdcPermission('tianshu.button.I18nPageEditor.write')
-  const {bootstrap, refresh} = useAdminI18n()
-  const {message} = App.useApp()
+  const { bootstrap, refresh } = useAdminI18n()
+  const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
+
+  const baseTarget = currentCatalogTarget(authorization!.binding)
   const [scope, setScope] = useState<DdcCatalogTarget>(() => ({
-    ...currentCatalogTarget(authorization!.binding),
+    ...baseTarget,
     catalogScopeId: searchParams.get('catalogScopeId') ?? authorization!.binding.catalogScope.catalogScopeId,
     catalogActivationVersion: searchParams.get('catalogActivationVersion') ?? authorization!.binding.catalogVersion,
-    bizCode: searchParams.get('bizCode') ?? authorization?.binding.catalogScope.businessCode ?? configuredInitialScope.bizCode,
-    namespaceCode: searchParams.get('namespaceCode') ?? authorization?.binding.catalogScope.namespaceCode ?? configuredInitialScope.namespaceCode,
-    env: searchParams.get('env') ?? authorization?.binding.catalogScope.environment ?? configuredInitialScope.env,
-    appCode: searchParams.get('appCode') ?? authorization?.binding.catalogScope.applicationCode ?? configuredInitialScope.appCode,
+    bizCode: searchParams.get('bizCode') ?? '',
+    namespaceCode: searchParams.get('namespaceCode') ?? '',
+    env: searchParams.get('env') ?? '',
+    appCode: searchParams.get('appCode') ?? '',
   }))
   const [submittedScope, setSubmittedScope] = useState(scope)
   const [pageNo, setPageNo] = useState(1)
@@ -41,29 +43,49 @@ function I18nPageContent() {
   const [selectedPage, setSelectedPage] = useState<string | null>(() => searchParams.has('sourcePage') ? 'new' : null)
   const leaveGuard = useRef<() => Promise<boolean>>(async () => true)
   const onGuardChange = useCallback((guard: () => Promise<boolean>) => { leaveGuard.current = guard }, [])
+
   const initialize = useMutation({
     mutationFn: initializeAdminI18n,
     onSuccess: async (result) => {
       message.success(t('admin.initialized', result))
-      await queryClient.invalidateQueries({queryKey: ddcI18nQueryKeys.all()})
+      await queryClient.invalidateQueries({ queryKey: ddcI18nQueryKeys.all() })
       await refresh()
     },
     onError: (error) => message.error(formatAdminError(error, t)),
   })
-  const completeScope = scopeIsComplete(submittedScope)
-  const params = {bizCode: submittedScope.bizCode, namespaceCode: submittedScope.namespaceCode, env: submittedScope.env, appCode: submittedScope.appCode, pageNo, pageSize}
+
+  const params: DdcI18nPageParams = {
+    ...(submittedScope.bizCode.trim() ? { bizCode: submittedScope.bizCode.trim() } : {}),
+    ...(submittedScope.namespaceCode.trim() ? { namespaceCode: submittedScope.namespaceCode.trim() } : {}),
+    ...(submittedScope.env.trim() ? { env: submittedScope.env.trim() } : {}),
+    ...(submittedScope.appCode.trim() ? { appCode: submittedScope.appCode.trim() } : {}),
+    pageNo,
+    pageSize,
+  }
   const pagesQuery = useQuery({
-    queryKey: completeScope ? ddcI18nQueryKeys.pages(params) : [...ddcI18nQueryKeys.all(), 'scope-required'],
+    queryKey: ddcI18nQueryKeys.pages(params),
     queryFn: ({ signal }) => pageI18nPages(params, { signal }),
-    enabled: completeScope,
   })
+
   const selectPage = async (id: string) => {
     if (id === selectedPage || !(await leaveGuard.current())) return
     setSelectedPage(id)
   }
+
+  const editorScope: DdcCatalogTarget = {
+    ...submittedScope,
+    bizCode: submittedScope.bizCode || scope.bizCode || authorization?.binding.catalogScope.businessCode || configuredInitialScope.bizCode,
+    namespaceCode: submittedScope.namespaceCode || scope.namespaceCode || authorization?.binding.catalogScope.namespaceCode || 'default',
+    env: submittedScope.env || scope.env || authorization?.binding.catalogScope.environment || configuredInitialScope.env,
+    appCode: submittedScope.appCode || scope.appCode || authorization?.binding.catalogScope.applicationCode || configuredInitialScope.appCode,
+  }
+
   const columns: readonly WorkspaceTableColumn<DdcI18nPageSummary>[] = [
     { title: t('fields.pageCode'), dataIndex: 'pageCode', key: 'pageCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
     { title: t('fields.name'), dataIndex: 'name', key: 'name', fieldType: 'text' },
+    { title: t('fields.bizCode'), dataIndex: 'bizCode', key: 'bizCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.appCode'), dataIndex: 'appCode', key: 'appCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
+    { title: t('fields.envCode'), dataIndex: 'env', key: 'env', fieldType: 'enum', render: (value: string) => <Tag>{value}</Tag> },
     { title: t('fields.defaultLocale'), dataIndex: 'defaultLocale', key: 'defaultLocale', fieldType: 'enum' },
     {
       title: t('fields.publishedVersion'),
@@ -71,7 +93,7 @@ function I18nPageContent() {
       key: 'publishedVersion',
       fieldType: 'text',
       render: (_, row) => row.publishedVersion === null
-        ? <Tag>{t('status.unpublished')}</Tag> : <Tag color="green">{t('status.version', {version: row.publishedVersion})}</Tag>,
+        ? <Tag>{t('status.unpublished')}</Tag> : <Tag color="green">{t('status.version', { version: row.publishedVersion })}</Tag>,
     },
     {
       title: t('common.actions'),
@@ -84,15 +106,18 @@ function I18nPageContent() {
 
   return (
     <div className="tianshu-list-page">
-      {!embedded && <AdminPageHeader title={t('title')} description={t('description')} />}
+      {!embedded && <AdminPageHeader title={t('title')} />}
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
         filters={(
           <Space wrap>
-            <ScopeSelects value={scope} onChange={next => setScope({...scope, ...next})} />
-            <CatalogTargetInputs value={scope} onChange={next => setScope({...scope, ...next})} />
-            <Button type="primary" disabled={!scopeIsComplete(scope)} onClick={() => {
+            <ScopeSelects
+              includeNamespace={false}
+              value={scope}
+              onChange={(next) => setScope({ ...scope, ...next })}
+            />
+            <Button type="primary" onClick={() => {
               void (async () => {
                 if (!(await leaveGuard.current())) return
                 setSelectedPage(null)
@@ -100,50 +125,64 @@ function I18nPageContent() {
                 setPageNo(1)
               })()
             }}>{t('actions.searchPages')}</Button>
+            <Button onClick={() => {
+              void (async () => {
+                if (!(await leaveGuard.current())) return
+                setSelectedPage(null)
+                const cleared = { ...scope, ...emptyFilterScope }
+                setScope(cleared)
+                setSubmittedScope(cleared)
+                setPageNo(1)
+              })()
+            }}>{t('common.reset')}</Button>
           </Space>
         )}
         actions={(
           <Space wrap>
-            {completeScope && !pagesQuery.isError && (
-              <Button type="primary" disabled={!mayWrite || pagesQuery.isPending}
-                onClick={() => void selectPage('new')}>{t('actions.createPage')}</Button>
+            <Button type="primary" disabled={!mayWrite || pagesQuery.isPending}
+              onClick={() => void selectPage('new')}>{t('actions.createPage')}</Button>
+            {bootstrap && (
+              <Button onClick={() => void (async () => {
+                if (!bootstrap || !(await leaveGuard.current())) return
+                setSelectedPage(null)
+                setScope({ ...scope, ...bootstrap.scope })
+                setSubmittedScope({ ...scope, ...bootstrap.scope })
+                setPageNo(1)
+              })()}>{t('admin.open')}</Button>
             )}
-            <Button disabled={!bootstrap} onClick={() => void (async () => {
-              if (!bootstrap || !(await leaveGuard.current())) return
-              setSelectedPage(null)
-              setScope({...scope, ...bootstrap.scope})
-              setSubmittedScope({...scope, ...bootstrap.scope})
-              setPageNo(1)
-            })()}>{t('admin.open')}</Button>
-            <Button disabled={!mayWrite || !bootstrap?.canInitialize} loading={initialize.isPending}
-              onClick={() => void (async () => {
-                if (await leaveGuard.current()) initialize.mutate()
-              })()}>{t('admin.initialize')}</Button>
+            {bootstrap && (
+              <Button disabled={!mayWrite || !bootstrap.canInitialize} loading={initialize.isPending}
+                onClick={() => void (async () => {
+                  if (await leaveGuard.current()) initialize.mutate()
+                })()}>{t('admin.initialize')}</Button>
+            )}
           </Space>
         )}
-        pageState={{ loading: false, error: undefined, empty: false }}
-        table={
-          !completeScope ? (
-            <div style={{padding: 24}}>
-              <Alert type="info" showIcon title={t('scope.required')} />
-            </div>
-          ) : pagesQuery.isError ? (
-            <div style={{padding: 24}}>
-              <Alert type="error" showIcon title={t('feedback.listFailed')}
-                description={formatAdminError(pagesQuery.error, t)}
-                action={<Button aria-label={t('common.retry')} onClick={() => void pagesQuery.refetch()}>{t('common.retry')}</Button>} />
-            </div>
-          ) : (
-            <WorkspaceTable<DdcI18nPageSummary>
-              rowKey="id"
-              columns={columns}
-              dataSource={pagesQuery.data?.records ?? []}
-              loading={pagesQuery.isPending || pagesQuery.isFetching}
-              locale={{ emptyText: t('empty.pages') }}
+        pageState={{
+          loading: false,
+          error: undefined,
+          empty: false,
+        }}
+        table={pagesQuery.isError ? (
+          <div style={{ padding: 24 }}>
+            <Alert
+              type="error"
+              showIcon
+              title={t('feedback.listFailed')}
+              description={formatAdminError(pagesQuery.error, t)}
+              action={<Button size="small" onClick={() => { void pagesQuery.refetch() }}>{t('common.retry')}</Button>}
             />
-          )
-        }
-        pagination={completeScope && !pagesQuery.isError ? {
+          </div>
+        ) : (
+          <WorkspaceTable<DdcI18nPageSummary>
+            rowKey="id"
+            columns={columns}
+            dataSource={pagesQuery.data?.records ?? []}
+            loading={pagesQuery.isPending || pagesQuery.isFetching}
+            locale={{ emptyText: t('empty.pages') }}
+          />
+        )}
+        pagination={!pagesQuery.isError ? {
           mode: 'page',
           current: pageNo,
           pageSize,
@@ -155,19 +194,22 @@ function I18nPageContent() {
             setPageSize(nextSize)
           },
         } : undefined}
-        footer={completeScope && !pagesQuery.isError && pagesQuery.data ? t('list.total', { total: pagesQuery.data.page.total }) : undefined}
+        footer={!pagesQuery.isError && pagesQuery.data ? t('list.total', { total: pagesQuery.data.page.total }) : undefined}
       />
       {selectedPage && (
-        <div style={{ flex: '0 0 55%', minHeight: 0, overflowY: 'auto', marginTop: 12 }}>
-          <I18nPageEditor key={JSON.stringify([selectedPage, submittedScope])} pageId={selectedPage === 'new' ? null : selectedPage}
-            scope={submittedScope} initialPageCode={searchParams.get('sourcePage') ?? ''} onGuardChange={onGuardChange} onCreated={(page) => setSelectedPage(page.id)} />
-        </div>
+        <I18nPageEditor
+          scope={editorScope}
+          pageId={selectedPage === 'new' ? null : selectedPage}
+          initialPageCode={selectedPage === 'new' ? (searchParams.get('sourcePage') ?? '') : ''}
+          onCreated={(created) => { if (created.id) setSelectedPage(created.id) }}
+          onGuardChange={onGuardChange}
+        />
       )}
     </div>
   )
 }
 
 export default function I18nPage() {
-  const { tenantId, sessionGeneration } = useAuth()
-  return <I18nPageContent key={`${tenantId}:${sessionGeneration}`} />
+  const { authorization } = useAuth()
+  return <I18nPageContent key={JSON.stringify(authorization?.binding)} />
 }

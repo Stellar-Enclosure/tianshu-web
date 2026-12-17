@@ -3,7 +3,6 @@ import {cloudDeliveryMessages} from './permissions/messages'
 import {gatewayAuth, LOGIN_CALLBACK, POPUP_CALLBACK} from './auth/gatewayAuth'
 import {FieldCatalogProvider} from './permissions/FieldCatalog'
 import {RequirePermission, useDdcPermission, type DdcResourceKey} from './permissions/access'
-import ResourceMetadataPage from './pages/ResourceMetadataPage'
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {createBrowserRouter, createMemoryRouter, Link, Navigate, RouterProvider, useMatches, useNavigate} from 'react-router-dom'
 import {
@@ -22,12 +21,9 @@ import AdminLayout from './layouts/AdminLayout'
 import BizsPage from './pages/BizsPage'
 import EnvPage from './pages/EnvPage'
 import AppsPage from './pages/AppsPage'
-import NamespacesPage from './pages/NamespacesPage'
-import BindingsPage from './pages/BindingsPage'
 import AiResourcesPage from './pages/AiResourcesPage'
 import AiResourceEditorPage from './pages/AiResourceEditorPage'
 import SiCatalogPage from './pages/SiCatalogPage'
-import SiEnvMatrixPage from './pages/SiEnvMatrixPage'
 import SiResourceEditorPage from './pages/SiResourceEditorPage'
 import I18nPage from './pages/I18nPage'
 import {
@@ -82,19 +78,17 @@ const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: strin
 })
 
 const businessChildren = [
-  businessPage('metadata/resources', 'tianshu.page.resourceMetadata', 'tianshu.metadata', <ResourceMetadataPage />),
-  businessPage('bizs', 'tianshu.page.bizs', 'tianshu.bizs', <BizsPage />),
-  businessPage('envs', 'tianshu.page.envs', 'tianshu.envs', <EnvPage />),
-  businessPage('apps', 'tianshu.page.apps', 'tianshu.apps', <AppsPage />),
-  businessPage('namespaces', 'tianshu.page.namespaces', 'tianshu.namespaces', <NamespacesPage />),
-  businessPage('bindings', 'tianshu.page.bindings', 'tianshu.bindings', <BindingsPage />),
+  businessPage('si/agents', 'tianshu.page.siAgents', 'tianshu.si', <SiCatalogPage key="AGENT" fixedKind="AGENT" />),
+  businessPage('si/mcps', 'tianshu.page.siMcps', 'tianshu.si', <SiCatalogPage key="MCP" fixedKind="MCP" />),
+  {path: 'si/catalog', element: <Navigate to="/si/agents" replace />},
+  businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
+  businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('ai/prompts', 'tianshu.page.prompts', 'tianshu.ai.resources', <AiResourcesPage key="PROMPT" kind="PROMPT" />),
   businessPage('ai/skills', 'tianshu.page.skills', 'tianshu.ai.resources', <AiResourcesPage key="SKILL" kind="SKILL" />),
   businessPage('ai/resources/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
-  businessPage('si/catalog', 'tianshu.page.siCatalog', 'tianshu.si', <SiCatalogPage />),
-  businessPage('si/matrix', 'tianshu.page.siMatrix', 'tianshu.si', <SiEnvMatrixPage />),
-  businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
-  businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
+  businessPage('bizs', 'tianshu.page.bizs', 'tianshu.bizs', <BizsPage />),
+  businessPage('envs', 'tianshu.page.envs', 'tianshu.envs', <EnvPage />),
+  businessPage('apps', 'tianshu.page.apps', 'tianshu.apps', <AppsPage />),
   businessPage('metadata/i18n', 'tianshu.page.i18n', 'tianshu.i18n', <I18nPage />),
   businessPage('modeling/currencies', 'tianshu.page.modeling.currencies', 'tianshu.modeling', <CurrenciesPage />),
   businessPage('modeling/exchange-rates', 'tianshu.page.modeling.exchangeRates', 'tianshu.modeling', <ExchangeRatesPage />),
@@ -110,7 +104,7 @@ function RouteI18nProvider({children}: {children: ReactNode}) {
   // one page code. Check the current route permission before warming its bundle.
   const handle = matches.map(match => match.handle as ReturnType<typeof businessPage>['handle'] | undefined)
     .reverse().find(value => value?.pageCode)
-  const permitted = useDdcPermission(handle?.resourceKey ?? 'tianshu.page.resourceMetadata')
+  const permitted = useDdcPermission(handle?.resourceKey ?? 'tianshu.page.bizs')
   return <AdminI18nProvider pageCode={permitted ? handle?.pageCode : undefined}>{children}</AdminI18nProvider>
 }
 
@@ -127,8 +121,8 @@ const routes = [
       </AuthProvider>
     ),
     children: [
-      {index: true, element: <Navigate to="/modeling/currencies" replace />},
-      {path: 'workbench', element: <Navigate to="/modeling/currencies" replace />},
+      {index: true, element: <Navigate to="/si/agents" replace />},
+      {path: 'workbench', element: <Navigate to="/si/agents" replace />},
       ...businessChildren,
     ],
   },
@@ -325,7 +319,9 @@ export default function App() {
               }
               return {ok: true}
             }
-            const targetPath = presentation.target.path === '/workbench' ? '/modeling/currencies' : presentation.target.path
+            const targetPath = (presentation.target.path === '/workbench' || presentation.target.path === '/si/catalog')
+              ? '/si/agents'
+              : presentation.target.path
             const matched = matchTianshuRoute(targetPath)
             if (!matched) {
               return {ok: false, code: 'NOT_FOUND'}

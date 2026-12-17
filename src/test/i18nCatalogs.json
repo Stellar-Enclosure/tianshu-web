@@ -34,7 +34,7 @@
       "shell.userMenu": "用户菜单",
       "shell.openNavigation": "打开导航",
       "shell.version": "版本",
-      "nav.aiResources": "AI 资源管理",
+      "nav.aiResources": "智能体与 AI 资产",
       "nav.prompts": "Prompt 管理",
       "nav.skills": "Skill 管理",
       "nav.siResources": "超级智能 SI",
@@ -47,8 +47,8 @@
       "nav.cache": "缓存",
       "nav.configuration": "配置管理",
       "nav.configs": "配置资源",
-      "nav.metadata": "元数据管理",
-      "nav.i18n": "企业元数据中心",
+      "nav.metadata": "系统元数据",
+      "nav.i18n": "国际化文案",
       "nav.bizs": "业务域",
       "nav.envs": "环境",
       "nav.apps": "应用",
@@ -289,7 +289,12 @@
       "nav.modelingFunctionTypes": "职能类型",
       "nav.modelingAdminRegions": "行政区划",
       "nav.modelingTaxIdTypes": "注册与纳税标识",
-      "nav.modelingIndustries": "行业分类"
+      "nav.modelingIndustries": "行业分类",
+      "nav.siAgents": "Agent 注册",
+      "nav.siMcps": "MCP 注册",
+      "scope.bizLabel": "业务域",
+      "scope.appLabel": "应用",
+      "scope.envLabel": "环境"
     },
     "en-US": {
       "common.save": "Save",
@@ -325,9 +330,9 @@
       "shell.userMenu": "User menu",
       "shell.openNavigation": "Open navigation",
       "shell.version": "Version",
-      "nav.aiResources": "AI resources",
-      "nav.prompts": "Prompts",
-      "nav.skills": "Skills",
+      "nav.aiResources": "Agent & AI Assets",
+      "nav.prompts": "Prompt Management",
+      "nav.skills": "Skill Management",
       "nav.siResources": "Super Intelligence (SI)",
       "nav.siCatalog": "SI Resource Catalog",
       "nav.siMatrix": "SI Environment Matrix",
@@ -338,8 +343,8 @@
       "nav.cache": "Cache",
       "nav.configuration": "Configuration",
       "nav.configs": "Configuration resources",
-      "nav.metadata": "Metadata",
-      "nav.i18n": "Enterprise metadata center",
+      "nav.metadata": "System Metadata",
+      "nav.i18n": "I18n Messages",
       "nav.bizs": "Business domains",
       "nav.envs": "Environments",
       "nav.apps": "Applications",
@@ -580,7 +585,12 @@
       "nav.modelingFunctionTypes": "Function Types",
       "nav.modelingAdminRegions": "Administrative Regions",
       "nav.modelingTaxIdTypes": "Registration & Tax IDs",
-      "nav.modelingIndustries": "Industries"
+      "nav.modelingIndustries": "Industries",
+      "nav.siAgents": "Agent Registry",
+      "nav.siMcps": "MCP Registry",
+      "scope.bizLabel": "Business Domain",
+      "scope.appLabel": "Application",
+      "scope.envLabel": "Environment"
     }
   },
   "tianshu.ai.editor": {
@@ -1203,7 +1213,8 @@
       "resources.kind.PROMPT": "Prompt",
       "resources.kind.SKILL": "Skill",
       "siMigration.bannerTitle": "该旧版 AI 管理入口保持兼容；请前往超级智能 SI 控制台管理 Agent、MCP、Prompt、Skill 与多环境基线。",
-      "siMigration.bannerAction": "前往 SI 资源目录"
+      "siMigration.bannerAction": "前往 SI 资源目录",
+      "resources.scopeIncompleteCreate": "请选择业务域、环境和应用"
     },
     "en-US": {
       "resources.created": "Draft resource created",
@@ -1238,7 +1249,8 @@
       "resources.kind.PROMPT": "Prompt",
       "resources.kind.SKILL": "Skill",
       "siMigration.bannerTitle": "This legacy AI console remains compatible; manage atomic Agents, MCPs, Prompts, Skills, and env baselines in the SI Console.",
-      "siMigration.bannerAction": "Open SI Catalog"
+      "siMigration.bannerAction": "Open SI Catalog",
+      "resources.scopeIncompleteCreate": "Please select business domain, environment, and application"
     }
   },
   "tianshu.apps": {
@@ -1622,7 +1634,7 @@
       "fields.defaultLocale": "默认语言",
       "fields.publishedVersion": "发布状态",
       "status.unpublished": "未发布",
-      "title": "页面多语种",
+      "title": "国际化文案",
       "description": "企业元数据中心：按应用维护页面文案，保存草稿并发布后供前端读取语言包。",
       "scope.title": "选择应用范围",
       "actions.searchPages": "查询页面",
@@ -1721,7 +1733,10 @@
       "source.reviewRequired": "请逐项核对当前源文案后再保存。",
       "source.publishUncertain": "发布结果尚未确认，请查询这次发布的结果。",
       "source.checkPublication": "查询发布结果",
-      "source.retryPublication": "重试同一次发布"
+      "source.retryPublication": "重试同一次发布",
+      "fields.bizCode": "业务域",
+      "fields.appCode": "应用",
+      "fields.envCode": "环境"
     },
     "en-US": {
       "fields.pageCode": "Page code",
@@ -1729,7 +1744,7 @@
       "fields.defaultLocale": "Default language",
       "fields.publishedVersion": "Publication status",
       "status.unpublished": "Unpublished",
-      "title": "Page translations",
+      "title": "I18n Messages",
       "description": "Enterprise metadata center: manage page text by application, save drafts, and publish language bundles for frontend use.",
       "scope.title": "Select application scope",
       "actions.searchPages": "Search pages",
@@ -1828,7 +1843,10 @@
       "source.reviewRequired": "Review each current source message before saving.",
       "source.publishUncertain": "Publication outcome is not confirmed. Check this operation.",
       "source.checkPublication": "Check publication",
-      "source.retryPublication": "Retry the same publication"
+      "source.retryPublication": "Retry the same publication",
+      "fields.bizCode": "Business Domain",
+      "fields.appCode": "Application",
+      "fields.envCode": "Environment"
     }
   },
   "tianshu.instances": {
@@ -2268,7 +2286,13 @@
       "si.references.requiredCol": "是否强依赖",
       "si.editor.draftFingerprint": "草稿能力指纹",
       "si.editor.publishedFingerprint": "已发布能力指纹",
-      "si.editor.fingerprintChanged": "能力指纹已变化。"
+      "si.editor.fingerprintChanged": "能力指纹已变化。",
+      "si.agents.title": "Agent 注册",
+      "si.mcps.title": "MCP 注册",
+      "si.agents.createBtn": "新建 Agent",
+      "si.mcps.createBtn": "新建 MCP",
+      "si.matrix.drawerBtn": "多环境版本",
+      "si.matrix.drawerTitle": "多环境版本 — {{key}}"
     },
     "en-US": {
       "si.catalog.title": "SI Resource Catalog",
@@ -2350,7 +2374,13 @@
       "si.references.requiredCol": "Required",
       "si.editor.draftFingerprint": "Draft capability fingerprint",
       "si.editor.publishedFingerprint": "Published capability fingerprint",
-      "si.editor.fingerprintChanged": "The capability fingerprint changed."
+      "si.editor.fingerprintChanged": "The capability fingerprint changed.",
+      "si.agents.title": "Agent Registry",
+      "si.mcps.title": "MCP Registry",
+      "si.agents.createBtn": "Create Agent",
+      "si.mcps.createBtn": "Create MCP",
+      "si.matrix.drawerBtn": "Multi-Env Versions",
+      "si.matrix.drawerTitle": "Multi-Env Versions — {{key}}"
     }
   },
   "tianshu.operationLogs": {
@@ -2496,7 +2526,7 @@
   "tianshu.modeling": {
     "zh-CN": {
       "scope.tenant": "本租户数据",
-      "scope.platform": "平台基准 (tenant_id=0)",
+      "scope.platform": "平台基准",
       "action.syncBaseline": "从平台基准同步",
       "action.create": "新增",
       "action.edit": "编辑",
@@ -2583,7 +2613,7 @@
     },
     "en-US": {
       "scope.tenant": "Tenant Data",
-      "scope.platform": "Platform Baseline (tenant_id=0)",
+      "scope.platform": "Platform Baseline",
       "action.syncBaseline": "Sync from Baseline",
       "action.create": "Create",
       "action.edit": "Edit",

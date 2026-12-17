@@ -3,19 +3,14 @@ import type { ReactNode } from 'react'
 
 type Props = {
   title: string
-  description: string
+  description?: string
   extra?: ReactNode
 }
 
-export default function AdminPageHeader({ title, description, extra }: Props) {
+export default function AdminPageHeader({ title, extra }: Props) {
   return (
-    <Flex justify="space-between" align="flex-start" gap={16} wrap style={{ flex: '0 0 auto' }}>
-      <div>
-        <Typography.Title level={3}>{title}</Typography.Title>
-        <Typography.Paragraph type="secondary">
-          {description}
-        </Typography.Paragraph>
-      </div>
+    <Flex justify="space-between" align="center" gap={16} wrap style={{ flex: '0 0 auto' }}>
+      <Typography.Title level={3} style={{ margin: 0 }}>{title}</Typography.Title>
       {extra}
     </Flex>
   )

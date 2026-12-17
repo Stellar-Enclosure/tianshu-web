@@ -37,22 +37,17 @@ interface WujieRuntimeWindow extends Window {
 
 // 平台自己的导航树；shared 只负责左侧递归树的渲染与高亮。
 const navigation: readonly EnterpriseNavigationItem[] = [
-  { key: 'si-resources', label: 'nav.siResources', icon: <DeploymentUnitOutlined />, children: [
-    { key: 'si-catalog', label: 'nav.siCatalog', path: '/si/catalog', icon: <AppstoreOutlined /> },
-    { key: 'si-matrix', label: 'nav.siMatrix', path: '/si/matrix', icon: <ClusterOutlined /> },
-  ] },
-  { key: 'ai-resources', label: 'nav.aiResources', icon: <FileTextOutlined />, children: [
+  { key: 'ai-resources', label: 'nav.aiResources', icon: <DeploymentUnitOutlined />, children: [
+    { key: 'si-agents', label: 'nav.siAgents', path: '/si/agents', icon: <ClusterOutlined /> },
+    { key: 'si-mcps', label: 'nav.siMcps', path: '/si/mcps', icon: <LinkOutlined /> },
     { key: 'ai-prompts', label: 'nav.prompts', path: '/ai/prompts', icon: <FileTextOutlined /> },
-    { key: 'ai-skills', label: 'nav.skills', path: '/ai/skills', icon: <FileTextOutlined /> },
+    { key: 'ai-skills', label: 'nav.skills', path: '/ai/skills', icon: <DatabaseOutlined /> },
   ] },
   { key: 'metadata', label: 'nav.metadata', icon: <PartitionOutlined />, children: [
-    {key: 'resourceMetadata', label: 'nav.resourceMetadata', path: '/metadata/resources', icon: <DatabaseOutlined />},
-    { key: 'i18n', label: 'nav.i18n', path: '/metadata/i18n', icon: <FileTextOutlined /> },
     { key: 'bizs', label: 'nav.bizs', path: '/bizs', icon: <PartitionOutlined /> },
     { key: 'envs', label: 'nav.envs', path: '/envs', icon: <CloudOutlined /> },
     { key: 'apps', label: 'nav.apps', path: '/apps', icon: <AppstoreOutlined /> },
-    { key: 'namespaces', label: 'nav.namespaces', path: '/namespaces', icon: <ApartmentOutlined /> },
-    { key: 'bindings', label: 'nav.bindings', path: '/bindings', icon: <LinkOutlined /> },
+    { key: 'i18n', label: 'nav.i18n', path: '/metadata/i18n', icon: <FileTextOutlined /> },
   ] },
   { key: 'modeling', label: 'nav.enterpriseModeling', icon: <BankOutlined />, children: [
     { key: 'modeling-currencies', label: 'nav.modelingCurrencies', path: '/modeling/currencies', icon: <DollarOutlined /> },

@@ -28,6 +28,7 @@ export default function AppSelect({ value, onChange, bizCode = '', namespaceCode
   const apps = query.data ?? []
   return (
     <Select
+      allowClear
       mode="tags"
       maxCount={1}
       showSearch

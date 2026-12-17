@@ -4,11 +4,12 @@ import { defineMessages } from '@stellar-enclosure/stellar-enclosure-web-shared/
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Form, Input, InputNumber, Space, Tabs } from 'antd'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { DdcApiError } from '../api/client'
 import { createSiResource, ddcSiQueryKeys, getSiResource, getSiResourceVersion, publishSiDraft, replaceSiDraft } from '../api/si'
 import type { SiResourceKind } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
+import ScopeSelects from '../components/scope/ScopeSelects'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
 import SiReferencesPanel from './SiReferencesPanel'
@@ -49,27 +50,30 @@ export default function SiResourceEditorPage() {
   const { embedded, activeTabKey } = useEmbeddedWorkbench()
   const { message } = App.useApp()
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const isNew = !id || id === 'new'
   const navigate = useNavigate()
+  const initialKindParam = searchParams.get('kind')
+  const defaultNewKind: SiResourceKind = initialKindParam === 'MCP' ? 'MCP' : 'AGENT'
   const siTabKey = activeTabKey ?? (isNew ? '["tianshu","tianshu.page.siEditor.new"]' : JSON.stringify(['tianshu', 'tianshu.page.siEditor', id]))
 
-  const [bizCode, setBizCode] = useState('ai')
-  const [namespaceCode, setNamespaceCode] = useState('core')
-  const [envCode, setEnvCode] = useState('dev')
+  const [bizCode, setBizCode] = useState('ziwei')
+  const [namespaceCode, setNamespaceCode] = useState('default')
+  const [envCode, setEnvCode] = useState('test')
   const [appCode, setAppCode] = useState('tianji')
-  const [kind, setKind] = useState<SiResourceKind>('AGENT')
+  const [kind, setKind] = useState<SiResourceKind>(defaultNewKind)
   const [resourceKey, setResourceKey] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [description, setDescription] = useState('')
   const [modelKey, setModelKey] = useState('gpt-6-luna')
   const [systemPromptKey, setSystemPromptKey] = useState('')
   const [timeoutSeconds, setTimeoutSeconds] = useState<number>(30)
-  const [mcpDocumentMode, setMcpDocumentMode] = useState(false)
+  const [mcpDocumentMode, setMcpDocumentMode] = useState(defaultNewKind === 'MCP')
   const [mcpTransport, setMcpTransport] = useState('STDIO')
   const [mcpEndpoint, setMcpEndpoint] = useState('')
   const [mcpCommand, setMcpCommand] = useState('')
   const [mcpHeadersJson, setMcpHeadersJson] = useState('{}')
-  const [rawSpecJson, setRawSpecJson] = useState('{}')
+  const [rawSpecJson, setRawSpecJson] = useState(defaultNewKind === 'MCP' ? newMcpDocument : '{}')
   const [secretLeakDetected, setSecretLeakDetected] = useState(false)
   const [conflictDetected, setConflictDetected] = useState(false)
   const [savedMarker, setSavedMarker] = useState<string | null>(null)
@@ -243,7 +247,7 @@ export default function SiResourceEditorPage() {
           description=""
           extra={
             <Space>
-              <Button onClick={() => navigate('/si/catalog')}>{t('common.back')}</Button>
+              <Button onClick={() => navigate(kind === 'MCP' ? '/si/mcps' : '/si/agents')}>{t('common.back')}</Button>
               {!isNew && (
                 <PermissionButton
                   resourceKey="tianshu.button.SiResourceEditorPage.publish"
@@ -267,7 +271,7 @@ export default function SiResourceEditorPage() {
         />
       ) : (
         <Space style={{ marginBottom: 12 }}>
-          <Button onClick={() => navigate('/si/catalog')}>{t('common.back')}</Button>
+          <Button onClick={() => navigate(kind === 'MCP' ? '/si/mcps' : '/si/agents')}>{t('common.back')}</Button>
           {!isNew && (
             <PermissionButton
               resourceKey="tianshu.button.SiResourceEditorPage.publish"
@@ -308,6 +312,19 @@ export default function SiResourceEditorPage() {
 
       <Card style={{ marginBottom: 16 }}>
         <Form layout="vertical">
+          {isNew && (
+            <Form.Item>
+              <ScopeSelects
+                includeNamespace={false}
+                value={{ bizCode, namespaceCode, env: envCode, appCode }}
+                onChange={(next) => {
+                  setBizCode(next.bizCode)
+                  setEnvCode(next.env)
+                  setAppCode(next.appCode)
+                }}
+              />
+            </Form.Item>
+          )}
           <Form.Item label={t('si.editor.kindLabel')}>
             <select value={kind} onChange={(e) => {
               const next = e.target.value as SiResourceKind
@@ -322,7 +339,7 @@ export default function SiResourceEditorPage() {
             </select>
           </Form.Item>
           <Form.Item label={t('si.editor.resourceKeyLabel')}>
-            <Input value={resourceKey} onChange={(e) => setResourceKey(e.target.value)} disabled={!isNew} />
+            <Input data-testid="si-resource-key-input" value={resourceKey} onChange={(e) => setResourceKey(e.target.value)} disabled={!isNew} />
           </Form.Item>
           <Form.Item label={t('si.editor.displayNameLabel')}>
             <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />

@@ -22,6 +22,7 @@ export default function BizSelect({ value, onChange, disabled, placeholder }: Pr
   const bizs = query.data ?? []
   return (
     <Select
+      allowClear
       mode="tags"
       maxCount={1}
       showSearch

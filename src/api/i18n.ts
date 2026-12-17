@@ -47,7 +47,7 @@ export type DdcI18nPublishResult = {
 export type DdcI18nDraft = Pick<DdcI18nPage, 'name' | 'defaultLocale' | 'translations'>
 export type DdcI18nCreateCommand = DdcCatalogTarget & DdcI18nDraft & { pageCode: string; reviewedSourceHashes: Record<string, string> }
 export type DdcI18nDraftCommand = DdcI18nDraft & { expectedRevision: string; catalogActivationVersion: string; reviewedSourceHashes: Record<string, string> }
-export type DdcI18nPageParams = DdcI18nScope & { pageNo?: number; pageSize?: number }
+export type DdcI18nPageParams = Partial<DdcI18nScope> & { pageNo?: number; pageSize?: number }
 export type DdcI18nBundleParams = DdcCatalogTarget & { pageCode: string; locale: string }
 export type DdcI18nBundle = PageI18nBundle
 

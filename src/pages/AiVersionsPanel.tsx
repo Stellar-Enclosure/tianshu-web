@@ -18,14 +18,12 @@ import {
   rollbackAiPublication,
 } from '../api/ai'
 import type {
-  DdcAiContent,
   DdcAiNode,
   DdcAiPublicationResult,
   DdcAiPublishCommand,
   DdcAiResourceResult,
   DdcAiResourceSummary,
   DdcAiRollbackCommand,
-  DdcAiVersionResult,
   DdcAiVersionSummary,
 } from '../api/types'
 import { usePageMessages, type AdminTranslate } from '../i18n/AdminI18nProvider'
@@ -87,17 +85,6 @@ const treeData = (nodes: DdcAiNode[], t: AdminTranslate): DataNode[] => {
   }
   return [root]
 }
-
-const sameContent = (left: DdcAiContent, right: DdcAiContent): boolean => {
-  const normalize = (content: DdcAiContent) => JSON.stringify({
-    promptText: content.promptText,
-    nodes: content.nodes.slice().sort((a, b) => a.path.localeCompare(b.path)),
-  })
-  return normalize(left) === normalize(right)
-}
-
-const versionPageSummary = (version: DdcAiVersionSummary, t: AdminTranslate): string =>
-  t('versions.pageSummary', { version: version.versionNo, name: version.displayName })
 
 export default function AiVersionsPanel({
   resource,
@@ -315,7 +302,7 @@ export default function AiVersionsPanel({
   ]
 
   const historicalContent = selectedVersionQuery.data?.content
-  const historicalNodes = historicalContent?.nodes ?? []
+  const historicalNodes = useMemo(() => historicalContent?.nodes ?? [], [historicalContent?.nodes])
   const readOnlyTree = useMemo(() => treeData(historicalNodes, t), [historicalNodes, t])
   const [selectedHistoryPath, setSelectedHistoryPath] = useState('')
   const selectedHistoryNode = historicalNodes.find((node) => node.path === selectedHistoryPath)

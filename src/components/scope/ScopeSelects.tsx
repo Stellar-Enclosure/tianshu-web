@@ -14,6 +14,7 @@ export type ScopeValue = {
 type Props = {
   value: ScopeValue
   onChange: (value: ScopeValue) => void
+  includeNamespace?: boolean
   includeApp?: boolean
   includeEnv?: boolean
   disabled?: boolean
@@ -22,6 +23,7 @@ type Props = {
 export default function ScopeSelects({
   value,
   onChange,
+  includeNamespace = true,
   includeApp = true,
   includeEnv = true,
   disabled = false,
@@ -32,25 +34,35 @@ export default function ScopeSelects({
         <BizSelect
           value={value.bizCode}
           disabled={disabled}
-          onChange={(bizCode) => onChange({ ...value, bizCode, namespaceCode: '', env: '', appCode: '' })}
+          onChange={(bizCode) =>
+            onChange(
+              includeNamespace
+                ? { ...value, bizCode, namespaceCode: '', env: '', appCode: '' }
+                : { ...value, bizCode, appCode: '' },
+            )
+          }
         />
       </span>
-      <span style={{ width: 200, display: 'inline-block' }}>
-        <NamespaceSelect
-          value={value.namespaceCode}
-          bizCode={value.bizCode}
-          disabled={disabled}
-          onChange={(namespaceCode) => onChange({ ...value, namespaceCode, env: '', appCode: '' })}
-        />
-      </span>
+      {includeNamespace && (
+        <span style={{ width: 200, display: 'inline-block' }}>
+          <NamespaceSelect
+            value={value.namespaceCode}
+            bizCode={value.bizCode}
+            disabled={disabled}
+            onChange={(namespaceCode) => onChange({ ...value, namespaceCode, env: '', appCode: '' })}
+          />
+        </span>
+      )}
       {includeEnv && (
         <span style={{ width: 140, display: 'inline-block' }}>
           <EnvSelect
             value={value.env}
-            bizCode={value.bizCode}
-            namespaceCode={value.namespaceCode}
+            bizCode={includeNamespace ? value.bizCode : ''}
+            namespaceCode={includeNamespace ? value.namespaceCode : ''}
             disabled={disabled}
-            onChange={(env) => onChange({ ...value, env, appCode: '' })}
+            onChange={(env) =>
+              onChange(includeNamespace ? { ...value, env, appCode: '' } : { ...value, env })
+            }
           />
         </span>
       )}
@@ -59,8 +71,8 @@ export default function ScopeSelects({
           <AppSelect
             value={value.appCode}
             bizCode={value.bizCode}
-            namespaceCode={value.namespaceCode}
-            env={value.env}
+            namespaceCode={includeNamespace ? value.namespaceCode : ''}
+            env={includeNamespace ? value.env : ''}
             disabled={disabled}
             onChange={(appCode) => onChange({ ...value, appCode })}
           />

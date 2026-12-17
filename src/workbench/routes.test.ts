@@ -72,19 +72,16 @@ const evaluatorFor = (snapshot: ReturnType<typeof permissionSnapshot>) => ({
 })
 
 const SPEC_TIANSHU_PATTERNS = [
-  '/bizs',
-  '/envs',
-  '/apps',
-  '/namespaces',
-  '/bindings',
+  '/si/agents',
+  '/si/mcps',
+  '/si/resources/new',
+  '/si/resources/:id',
   '/ai/prompts',
   '/ai/skills',
   '/ai/resources/:id',
-  '/si/catalog',
-  '/si/matrix',
-  '/si/resources/new',
-  '/si/resources/:id',
-  '/metadata/resources',
+  '/bizs',
+  '/envs',
+  '/apps',
   '/metadata/i18n',
   '/modeling/currencies',
   '/modeling/exchange-rates',
@@ -95,13 +92,18 @@ const SPEC_TIANSHU_PATTERNS = [
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 20 metadata/modeling/AI/SI templates and excludes migrated runtime/configuration and oauth callbacks', () => {
+  it('registers all 17 metadata/modeling/AI/SI templates and excludes retired and migrated routes', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(20)
+    expect(patterns).toHaveLength(17)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
     expect(patterns).not.toContain('/registry')
     expect(patterns).not.toContain('/configs')
+    expect(patterns).not.toContain('/namespaces')
+    expect(patterns).not.toContain('/bindings')
+    expect(patterns).not.toContain('/metadata/resources')
+    expect(patterns).not.toContain('/si/catalog')
+    expect(patterns).not.toContain('/si/matrix')
     expect(patterns.some((pattern) => pattern.includes('oidc/callback'))).toBe(false)
   })
 
@@ -123,8 +125,8 @@ describe('tianshu workbench routes', () => {
     const fullSnapshot = permissionSnapshot('1001')
     const fullEvaluator = evaluatorFor(fullSnapshot)
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
-    expect(allPages).toHaveLength(20)
-    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(17)
+    expect(allPages).toHaveLength(17)
+    expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(14)
     expect(allPages.find((page) => page.pattern === '/si/resources/new')?.groupKey).toBeUndefined()
 
     const readOnlySnapshot = {
@@ -273,8 +275,8 @@ describe('tianshu remaining pages workbench integration', () => {
       target: { path: '/si/resources/new', search: '' },
       signal: new AbortController().signal,
     })
-    const inputs = container.querySelectorAll('input')
-    fireEvent.change(inputs[0]!, { target: { value: 'draft-si-key' } })
+    const resourceKeyInput = container.querySelector('[data-testid="si-resource-key-input"]') as HTMLInputElement | null
+    fireEvent.change(resourceKeyInput!, { target: { value: 'draft-si-key' } })
     const check = await port!.checkLeave({ reason: 'close', tabKey: '["tianshu","tianshu.page.siEditor.new"]' })
     expect(check).toEqual(expect.objectContaining({ ok: true, dirty: true }))
   })

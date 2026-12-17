@@ -71,9 +71,13 @@ describe('AdminLayout', () => {
     setViewport(1280)
     renderLayout('/bizs', true)
 
-    expect(screen.getByText('元数据管理')).toBeInTheDocument()
+    expect(screen.getByText('系统元数据')).toBeInTheDocument()
+    expect(screen.getByText('智能体与 AI 资产')).toBeInTheDocument()
     expect(screen.queryByText('运行状态')).not.toBeInTheDocument()
     expect(screen.queryByText('配置管理')).not.toBeInTheDocument()
+    expect(screen.queryByText('命名空间')).not.toBeInTheDocument()
+    expect(screen.queryByText('作用域绑定')).not.toBeInTheDocument()
+    expect(screen.queryByText('资源权限目录')).not.toBeInTheDocument()
     expect(screen.queryByText('Tianshu Admin')).not.toBeInTheDocument()
   })
 
@@ -103,10 +107,10 @@ describe('AdminLayout', () => {
     setViewport(1280)
     renderLayout('/metadata/i18n')
 
-    expect(screen.getByText('企业元数据中心').closest('.ant-menu-item'))
+    expect(screen.getByText('国际化文案').closest('.ant-menu-item'))
       .toHaveClass('ant-menu-item-selected')
     expect(screen.getByText('业务域')).toBeInTheDocument()
-    expect(screen.getByText('作用域绑定')).toBeInTheDocument()
+    expect(screen.queryByText('作用域绑定')).not.toBeInTheDocument()
     expect(screen.getByText('页面多语种内容')).toBeInTheDocument()
   })
 
@@ -126,6 +130,6 @@ describe('AdminLayout', () => {
     expect(screen.queryByRole('navigation', {name: '主菜单'})).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '打开导航' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByText('元数据管理')).toBeInTheDocument()
+    expect(screen.getByText('系统元数据')).toBeInTheDocument()
   })
 })

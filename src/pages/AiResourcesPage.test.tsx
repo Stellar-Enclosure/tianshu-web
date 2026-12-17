@@ -116,6 +116,18 @@ describe('AiResourcesPage', () => {
     setDdcExpectedTenantId(undefined)
   })
 
+  it('loads immediately without requiring scope filters and keeps the create button visible', async () => {
+    aiApi.pageAiResources.mockResolvedValue(page([resource]))
+    renderPage('/ai/prompts')
+
+    expect(await screen.findByText('订单审核')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '新建 Prompt' })).toBeInTheDocument()
+    expect(aiApi.pageAiResources).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'PROMPT', pageNo: 1, pageSize: 20 }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+
   it('queries a full four-dimensional scope and keeps an empty result distinct from an error', async () => {
     aiApi.pageAiResources.mockResolvedValue(page([resource]))
     renderPage('/ai/prompts?bizCode=retail&namespaceCode=dev-space&env=dev&appCode=assistant-app&resourceKeyPrefix=review')

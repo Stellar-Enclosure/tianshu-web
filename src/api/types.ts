@@ -425,7 +425,7 @@ export type DdcAiPromotionCommand = {
   changeNote: string
 }
 
-export type DdcAiResourcePageParams = DdcAiScope & {
+export type DdcAiResourcePageParams = Partial<DdcAiScope> & {
   kind: DdcAiKind
   resourceKeyPrefix?: string
   pageNo?: number

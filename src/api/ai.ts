@@ -50,7 +50,7 @@ const assertRequestId = (requestId: string): void => {
 const queryString = (values: Record<string, string | number | undefined>): string => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(values)) {
-    if (value !== undefined) params.set(key, String(value))
+    if (value !== undefined && String(value).trim() !== '') params.set(key, String(value))
   }
   return params.toString()
 }
