@@ -4,7 +4,7 @@ import { useDdcPermission } from '../permissions/access'
 import { useAdminI18n, usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Space, Tag, Typography } from 'antd'
 import { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ddcI18nQueryKeys, pageI18nPages, type DdcI18nPageSummary, type DdcCatalogTarget, type DdcI18nPageParams } from '../api/i18n'
@@ -41,6 +41,12 @@ function I18nPageContent() {
   const [pageNo, setPageNo] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [selectedPage, setSelectedPage] = useState<string | null>(() => searchParams.has('sourcePage') ? 'new' : null)
+  const [createScope, setCreateScope] = useState<ScopeValue>(() => ({
+    bizCode: searchParams.get('bizCode') || configuredInitialScope.bizCode || 'ziwei',
+    namespaceCode: searchParams.get('namespaceCode') || 'default',
+    env: searchParams.get('env') || configuredInitialScope.env || 'test',
+    appCode: searchParams.get('appCode') || configuredInitialScope.appCode || 'tianshu',
+  }))
   const leaveGuard = useRef<() => Promise<boolean>>(async () => true)
   const onGuardChange = useCallback((guard: () => Promise<boolean>) => { leaveGuard.current = guard }, [])
 
@@ -69,16 +75,32 @@ function I18nPageContent() {
 
   const selectPage = async (id: string) => {
     if (id === selectedPage || !(await leaveGuard.current())) return
+    if (id === 'new') {
+      setCreateScope({
+        bizCode: submittedScope.bizCode || scope.bizCode || 'ziwei',
+        namespaceCode: submittedScope.namespaceCode || scope.namespaceCode || 'default',
+        env: submittedScope.env || scope.env || 'test',
+        appCode: submittedScope.appCode || scope.appCode || 'tianshu',
+      })
+    }
     setSelectedPage(id)
   }
 
-  const editorScope: DdcCatalogTarget = {
-    ...submittedScope,
-    bizCode: submittedScope.bizCode || scope.bizCode || authorization?.binding.catalogScope.businessCode || configuredInitialScope.bizCode,
-    namespaceCode: submittedScope.namespaceCode || scope.namespaceCode || authorization?.binding.catalogScope.namespaceCode || 'default',
-    env: submittedScope.env || scope.env || authorization?.binding.catalogScope.environment || configuredInitialScope.env,
-    appCode: submittedScope.appCode || scope.appCode || authorization?.binding.catalogScope.applicationCode || configuredInitialScope.appCode,
-  }
+  const editorScope: DdcCatalogTarget = selectedPage === 'new'
+    ? {
+        ...submittedScope,
+        bizCode: createScope.bizCode || 'ziwei',
+        namespaceCode: createScope.namespaceCode || 'default',
+        env: createScope.env || 'test',
+        appCode: createScope.appCode || 'tianshu',
+      }
+    : {
+        ...submittedScope,
+        bizCode: submittedScope.bizCode || scope.bizCode || 'ziwei',
+        namespaceCode: submittedScope.namespaceCode || scope.namespaceCode || 'default',
+        env: submittedScope.env || scope.env || 'test',
+        appCode: submittedScope.appCode || scope.appCode || 'tianshu',
+      }
 
   const columns: readonly WorkspaceTableColumn<DdcI18nPageSummary>[] = [
     { title: t('fields.pageCode'), dataIndex: 'pageCode', key: 'pageCode', fieldType: 'text', render: (value: string) => <Typography.Text code>{value}</Typography.Text> },
@@ -139,7 +161,7 @@ function I18nPageContent() {
         )}
         actions={(
           <Space wrap>
-            <Button type="primary" disabled={!mayWrite || pagesQuery.isPending}
+            <Button type="primary" disabled={!mayWrite}
               onClick={() => void selectPage('new')}>{t('actions.createPage')}</Button>
             {bootstrap && (
               <Button onClick={() => void (async () => {
@@ -197,13 +219,24 @@ function I18nPageContent() {
         footer={!pagesQuery.isError && pagesQuery.data ? t('list.total', { total: pagesQuery.data.page.total }) : undefined}
       />
       {selectedPage && (
-        <I18nPageEditor
-          scope={editorScope}
-          pageId={selectedPage === 'new' ? null : selectedPage}
-          initialPageCode={selectedPage === 'new' ? (searchParams.get('sourcePage') ?? '') : ''}
-          onCreated={(created) => { if (created.id) setSelectedPage(created.id) }}
-          onGuardChange={onGuardChange}
-        />
+        <>
+          {selectedPage === 'new' && (
+            <Card size="small" style={{ marginTop: 12 }}>
+              <ScopeSelects
+                includeNamespace={false}
+                value={createScope}
+                onChange={setCreateScope}
+              />
+            </Card>
+          )}
+          <I18nPageEditor
+            scope={editorScope}
+            pageId={selectedPage === 'new' ? null : selectedPage}
+            initialPageCode={selectedPage === 'new' ? (searchParams.get('sourcePage') ?? '') : ''}
+            onCreated={(created) => { if (created.id) setSelectedPage(created.id) }}
+            onGuardChange={onGuardChange}
+          />
+        </>
       )}
     </div>
   )
