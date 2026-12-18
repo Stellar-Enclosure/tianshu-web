@@ -72,7 +72,7 @@ const evaluatorFor = (snapshot: ReturnType<typeof permissionSnapshot>) => ({
 })
 
 const SPEC_TIANSHU_PATTERNS = [
-  '/dashboard',
+  '/workbench',
   '/si/agents',
   '/si/agents/new',
   '/si/agents/:id',
@@ -134,7 +134,7 @@ describe('tianshu workbench routes', () => {
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
     expect(allPages).toHaveLength(24)
     expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(14)
-    expect(allPages.find((page) => page.pattern === '/dashboard')?.label).toBe('Overview & Reports')
+    expect(allPages.find((page) => page.pattern === '/workbench')?.label).toBe('Overview & Reports')
     expect(allPages.find((page) => page.pattern === '/si/agents/new')?.label).toBe('Register Agent')
     expect(allPages.find((page) => page.pattern === '/si/agents/:id')?.label).toBe('Edit Agent')
     expect(allPages.find((page) => page.pattern === '/si/mcps/new')?.label).toBe('Register MCP Server')

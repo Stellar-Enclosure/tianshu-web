@@ -34,7 +34,7 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
   // Top-level Overview Dashboard
   {
     pageId: 'tianshu.page.dashboard',
-    pattern: '/dashboard',
+    pattern: '/workbench',
     pageResourceKey: 'tianshu.page.dashboard',
     menuResourceKey: 'tianshu.menu.dashboard',
     navLabelKey: 'nav.dashboard',
@@ -332,9 +332,10 @@ const sortedRoutesForMatching = [...tianshuWorkbenchRoutes].sort((a, b) => {
 })
 
 export const matchTianshuRoute = (rawPath: string): MatchedTianshuRoute | null => {
-  if (!validateRelativeRoutePath(rawPath)) return null
+  const normalizedPath = rawPath === '/' || rawPath === '/dashboard' ? '/workbench' : rawPath
+  if (!validateRelativeRoutePath(normalizedPath)) return null
   for (const route of sortedRoutesForMatching) {
-    const params = matchPattern(route.pattern, rawPath)
+    const params = matchPattern(route.pattern, normalizedPath)
     if (params) return { route, params }
   }
   return null

@@ -81,7 +81,8 @@ const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: strin
 })
 
 const businessChildren = [
-  businessPage('dashboard', 'tianshu.page.dashboard', 'tianshu.dashboard', <DashboardPage />),
+  businessPage('workbench', 'tianshu.page.dashboard', 'tianshu.dashboard', <DashboardPage />),
+  {path: 'dashboard', element: <Navigate to="/workbench" replace />},
   businessPage('si/agents', 'tianshu.page.siAgents', 'tianshu.si', <SiCatalogPage key="AGENT" fixedKind="AGENT" />),
   businessPage('si/agents/new', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage key="AGENT_NEW" />),
   businessPage('si/agents/:id', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage />),
@@ -131,8 +132,7 @@ const routes = [
       </AuthProvider>
     ),
     children: [
-      {index: true, element: <Navigate to="/dashboard" replace />},
-      {path: 'workbench', element: <Navigate to="/dashboard" replace />},
+      {index: true, element: <Navigate to="/workbench" replace />},
       ...businessChildren,
     ],
   },
@@ -329,8 +329,13 @@ export default function App() {
               }
               return {ok: true}
             }
-            const targetPath = (presentation.target.path === '/' || presentation.target.path === '/workbench')
-              ? '/dashboard'
+            const targetPath = (
+              !presentation.target.path ||
+              presentation.target.path === '/' ||
+              presentation.target.path === '/dashboard' ||
+              presentation.target.path === '/workbench'
+            )
+              ? '/workbench'
               : presentation.target.path === '/si/catalog'
                 ? '/si/agents'
                 : presentation.target.path

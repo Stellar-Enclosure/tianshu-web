@@ -38,7 +38,7 @@ interface WujieRuntimeWindow extends Window {
 
 // 平台自己的导航树；shared 只负责左侧递归树的渲染与高亮。
 const navigation: readonly EnterpriseNavigationItem[] = [
-  { key: 'dashboard', label: 'nav.dashboard', path: '/dashboard', icon: <BarChartOutlined /> },
+  { key: 'dashboard', label: 'nav.dashboard', path: '/workbench', icon: <BarChartOutlined /> },
   { key: 'ai-resources', label: 'nav.aiResources', icon: <DeploymentUnitOutlined />, children: [
     { key: 'si-agents', label: 'nav.siAgents', path: '/si/agents', icon: <ClusterOutlined /> },
     { key: 'si-mcps', label: 'nav.siMcps', path: '/si/mcps', icon: <LinkOutlined /> },
@@ -73,7 +73,11 @@ export default function AdminLayout() {
   const {identity, logout, authorization} = useAuth()
   const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
   const translatedNavigation = useMemo(() => translateNavigation(navigation, t, path => {
-    const resource = resources.find(resource => resource.type === 'MENU' && 'route' in resource.target && resource.target.route === path)
+    const resource = resources.find(resource =>
+      resource.type === 'MENU' &&
+      'route' in resource.target &&
+      (resource.target.route === path || (path === '/workbench' && resource.target.route === '/dashboard'))
+    )
     return !!resource && permission.allows('requirement' in resource ? resource.requirement : {access: resource.access})
   }), [permission, t])
   const wujieProps = (window as WujieRuntimeWindow).$wujie?.props
