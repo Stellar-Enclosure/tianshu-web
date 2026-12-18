@@ -591,9 +591,9 @@ export type SiBindingStatus = 'ACTIVE' | 'INACTIVE'
 export type SiSourceType = 'CONSOLE' | 'AUTO_REPORTED' | 'GITOPS'
 
 export type SiResourceItem = {
-  id: number
+  id: string | number
   bizCode: string
-  namespaceId: number
+  namespaceId: string | number
   namespaceCode?: string
   envCode: string
   appCode: string
@@ -607,7 +607,7 @@ export type SiResourceItem = {
   specJson?: string
   contentSha256?: string
   lastVersionNo?: number
-  currentVersionId?: number | null
+  currentVersionId?: string | number | null
   currentVersionNo?: number | null
   version: number
   publishedTime?: string | null
@@ -616,8 +616,8 @@ export type SiResourceItem = {
 }
 
 export type SiVersionItem = {
-  id: number
-  resourceId: number
+  id: string | number
+  resourceId: string | number
   versionNo: number
   kind: SiResourceKind
   envCode: string
@@ -633,13 +633,13 @@ export type SiVersionItem = {
 }
 
 export type SiBindingItem = {
-  id: number
+  id: string | number
   bizCode: string
-  namespaceId: number
+  namespaceId: string | number
   envCode: string
   appCode: string
   kind: SiResourceKind
-  resourceId: number
+  resourceId: string | number
   resourceKey: string
   pinnedVersionNo?: number | null
   status: SiBindingStatus
@@ -647,8 +647,8 @@ export type SiBindingItem = {
 }
 
 export type SiReferenceItem = {
-  id: number
-  sourceResourceId?: number
+  id: string | number
+  sourceResourceId?: string | number
   sourceVersionNo?: number
   sourceType: string
   sourceKey: string
@@ -662,11 +662,11 @@ export type SiReferenceItem = {
 }
 
 export type SiResourceDescriptor = {
-  tenantId: number
+  tenantId: string | number
   bizCode: string
   namespaceCode: string
   envCode: string
-  resourceId: number
+  resourceId: string | number
   kind: SiResourceKind
   resourceKey: string
   displayName: string
@@ -697,8 +697,8 @@ export type SiSemanticSearchResult = {
 }
 
 export type SiEnvMatrixItem = {
-  versionId: number
-  resourceId: number
+  versionId: string | number
+  resourceId: string | number
   envCode: string
   activeVersionNo: number
   digestSha256: string

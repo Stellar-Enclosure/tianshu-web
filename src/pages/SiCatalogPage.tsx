@@ -23,7 +23,7 @@ export const siCatalogMessages = defineMessages([
 const KIND_OPTIONS = ['AGENT', 'MCP', 'PROMPT', 'SKILL'].map((k) => ({ value: k, label: k }))
 const STATUS_OPTIONS = ['DRAFT', 'PUBLISHED', 'DEPRECATED', 'ARCHIVED'].map((s) => ({ value: s, label: s }))
 
-const editorPathFor = (kind: SiResourceKind, id: number): string => {
+const editorPathFor = (kind: SiResourceKind, id: string | number): string => {
   if (kind === 'AGENT') return `/si/agents/${id}`
   if (kind === 'MCP') return `/si/mcps/${id}`
   return `/si/resources/${id}`
@@ -123,7 +123,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
   })
 
   const reindexMutation = useMutation({
-    mutationFn: (resourceId: number) => reindexSiResource(resourceId),
+    mutationFn: (resourceId: string | number) => reindexSiResource(resourceId),
     onSuccess: () => {
       message.success(t('si.catalog.reindexedNotice'))
     },

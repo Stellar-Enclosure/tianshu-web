@@ -101,12 +101,12 @@ const ASSET_COLORS = {
 } as const
 
 const MODELING_MODULES = [
-  { key: 'currencies', endpoint: '/currencies', labelKey: 'nav.modelingCurrencies', path: '/modeling/currencies', color: '#1677ff' },
-  { key: 'exchangeRates', endpoint: '/exchange-rates', labelKey: 'nav.modelingExchangeRates', path: '/modeling/exchange-rates', color: '#13c2c2' },
-  { key: 'functionTypes', endpoint: '/function-types', labelKey: 'nav.modelingFunctionTypes', path: '/modeling/function-types', color: '#722ed1' },
-  { key: 'adminRegions', endpoint: '/admin-regions', labelKey: 'nav.modelingAdminRegions', path: '/modeling/admin-regions', color: '#2f54eb' },
-  { key: 'taxIdTypes', endpoint: '/tax-id-types', labelKey: 'nav.modelingTaxIdTypes', path: '/modeling/tax-id-types', color: '#fa8c16' },
-  { key: 'industries', endpoint: '/industries', labelKey: 'nav.modelingIndustries', path: '/modeling/industries', color: '#52c41a' },
+  { key: 'currencies', endpoint: '/currencies/page', labelKey: 'nav.modelingCurrencies', path: '/modeling/currencies', color: '#1677ff' },
+  { key: 'exchangeRates', endpoint: '/exchange-rates/page', labelKey: 'nav.modelingExchangeRates', path: '/modeling/exchange-rates', color: '#13c2c2' },
+  { key: 'functionTypes', endpoint: '/function-types/page', labelKey: 'nav.modelingFunctionTypes', path: '/modeling/function-types', color: '#722ed1' },
+  { key: 'adminRegions', endpoint: '/admin-regions/page', labelKey: 'nav.modelingAdminRegions', path: '/modeling/admin-regions', color: '#2f54eb' },
+  { key: 'taxIdTypes', endpoint: '/tax-id-types/page', labelKey: 'nav.modelingTaxIdTypes', path: '/modeling/tax-id-types', color: '#fa8c16' },
+  { key: 'industries', endpoint: '/industries/page', labelKey: 'nav.modelingIndustries', path: '/modeling/industries', color: '#52c41a' },
 ] as const
 
 function SvgDonutChart({

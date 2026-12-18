@@ -23,7 +23,7 @@ export type SiLifecycleMode = 'PROMOTE' | 'ROLLBACK' | 'DEPRECATE' | 'ARCHIVE'
 type Props = {
   open: boolean
   mode: SiLifecycleMode
-  resourceId: number
+  resourceId: string | number
   expectedVersion: number
   currentVersionNo?: number
   onClose: () => void

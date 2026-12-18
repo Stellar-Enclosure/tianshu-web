@@ -11,7 +11,7 @@ export const siReferencesMessages = defineMessages([
 ])
 
 type Props = {
-  resourceId: number
+  resourceId: string | number
   versionNo: number
 }
 
