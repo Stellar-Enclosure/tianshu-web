@@ -96,7 +96,7 @@ afterEach(() => {
 })
 
 describe('I18nPage v2', () => {
-  it('renders element entries table, switches to locale CRUD tab, and previews one-shot page query', async () => {
+  it('renders single element entries table without tabs/tenant-override and opens Manage Locales modal', async () => {
     const qc = createDdcQueryClient()
     render(
       <AntdApp>
@@ -109,9 +109,11 @@ describe('I18nPage v2', () => {
     expect(await screen.findByTestId('tianshu-i18n-v2-page')).toBeInTheDocument()
     expect(await screen.findByText('保存')).toBeInTheDocument()
     expect(screen.getByText('Save')).toBeInTheDocument()
+    expect(screen.queryByText('v2.scope.tenant')).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
 
-    // Switch to Locale Types tab and verify both zh-CN and en-US rows
-    fireEvent.click(screen.getByText('v2.tab.locales'))
+    // Click Manage Locales button to open the locale management modal
+    fireEvent.click(screen.getByTestId('btn-manage-locales'))
     await waitFor(() => {
       expect(screen.getByText('zh-CN')).toBeInTheDocument()
       expect(screen.getByText('en-US')).toBeInTheDocument()

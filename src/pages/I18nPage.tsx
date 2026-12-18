@@ -3,7 +3,6 @@ import {
   GlobalOutlined,
   PlusOutlined,
   ReloadOutlined,
-  TranslationOutlined,
 } from '@ant-design/icons'
 import {
   WorkspaceEllipsisText,
@@ -21,14 +20,14 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Segmented,
   Select,
   Space,
   Switch,
-  Tabs,
+  Table,
   Tag,
   Typography,
 } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 import { ddcApi } from '../api/client'
 import {
@@ -43,7 +42,7 @@ import AdminPageHeader from '../components/page/AdminPageHeader'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatTime } from '../lib/query'
 
-type EntryScope = 'PLATFORM' | 'TENANT'
+const PLATFORM_SCOPE = 'PLATFORM' as const
 
 interface BatchEntryFormValues {
   appCode: string
@@ -80,9 +79,6 @@ export default function I18nPage() {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
 
-  const [activeTab, setActiveTab] = useState<'entries' | 'locales'>('entries')
-  const [scope, setScope] = useState<EntryScope>(superAdmin ? 'PLATFORM' : 'TENANT')
-
   // Entry filters (all optional combined search)
   const [draftAppCode, setDraftAppCode] = useState<string>('')
   const [draftPageCode, setDraftPageCode] = useState<string>('')
@@ -99,7 +95,8 @@ export default function I18nPage() {
   const [pageNo, setPageNo] = useState(1)
   const [pageSize, setPageSize] = useState(20)
 
-  // Locale filter
+  // Locale manager modal state
+  const [localeManagerOpen, setLocaleManagerOpen] = useState(false)
   const [localeKeyword, setLocaleKeyword] = useState('')
 
   // Modals
@@ -111,7 +108,7 @@ export default function I18nPage() {
   const [previewAppCode, setPreviewAppCode] = useState<string>('')
   const [previewResult, setPreviewResult] = useState<I18nRuntimePagesResult | null>(null)
 
-  const [localeModalOpen, setLocaleModalOpen] = useState(false)
+  const [localeFormOpen, setLocaleFormOpen] = useState(false)
   const [editingLocale, setEditingLocale] = useState<I18nLocaleItem | null>(null)
 
   const [batchForm] = Form.useForm<BatchEntryFormValues>()
@@ -131,16 +128,16 @@ export default function I18nPage() {
   })
 
   const pageCodesQuery = useQuery({
-    queryKey: ['tianshu', 'i18n-v2', 'page-codes', scope, filters.appCode],
-    queryFn: ({ signal }) => i18nV2Api.listPageCodes({ scope, appCode: filters.appCode || undefined }, signal),
+    queryKey: ['tianshu', 'i18n-v2', 'page-codes'],
+    queryFn: ({ signal }) => i18nV2Api.listPageCodes({ scope: PLATFORM_SCOPE }, signal),
     staleTime: 10_000,
   })
 
   const entriesQuery = useQuery({
-    queryKey: ['tianshu', 'i18n-v2', 'entries', scope, filters, pageNo, pageSize],
+    queryKey: ['tianshu', 'i18n-v2', 'entries', filters, pageNo, pageSize],
     queryFn: ({ signal }) => i18nV2Api.pageEntries(
       {
-        scope,
+        scope: PLATFORM_SCOPE,
         appCode: filters.appCode || undefined,
         pageCode: filters.pageCode || undefined,
         elementKey: filters.elementKey || undefined,
@@ -172,8 +169,13 @@ export default function I18nPage() {
       seen.add(app.appCode)
       items.push({ value: app.appCode, label: `${app.appCode} (${app.appName})` })
     }
+    for (const summary of pageCodesQuery.data ?? []) {
+      if (!summary.appCode || seen.has(summary.appCode)) continue
+      seen.add(summary.appCode)
+      items.push({ value: summary.appCode, label: summary.appCode })
+    }
     return items
-  }, [appsQuery.data, t])
+  }, [appsQuery.data, pageCodesQuery.data, t])
 
   const filteredLocales = useMemo(() => {
     const kw = localeKeyword.trim().toLowerCase()
@@ -200,7 +202,7 @@ export default function I18nPage() {
           description: values.description?.trim() ?? '',
           translations: values.translations ?? {},
         },
-        scope,
+        PLATFORM_SCOPE,
       ),
     onSuccess: async (res) => {
       message.success(t('v2.feedback.batchSaved', { created: res.created, updated: res.updated }))
@@ -213,7 +215,7 @@ export default function I18nPage() {
 
   const updateEntryMutation = useMutation({
     mutationFn: ({ id, values }: { id: string; values: SingleEntryFormValues }) =>
-      i18nV2Api.updateEntry(id, values, scope),
+      i18nV2Api.updateEntry(id, values, PLATFORM_SCOPE),
     onSuccess: async () => {
       message.success(t('v2.feedback.entryUpdated'))
       setEditingEntry(null)
@@ -223,7 +225,7 @@ export default function I18nPage() {
   })
 
   const deleteEntryMutation = useMutation({
-    mutationFn: (id: string) => i18nV2Api.deleteEntry(id, scope),
+    mutationFn: (id: string) => i18nV2Api.deleteEntry(id, PLATFORM_SCOPE),
     onSuccess: async () => {
       message.success(t('v2.feedback.entryDeleted'))
       await invalidateAll()
@@ -249,7 +251,7 @@ export default function I18nPage() {
         : i18nV2Api.createLocale(values),
     onSuccess: async () => {
       message.success(t('v2.feedback.localeSaved'))
-      setLocaleModalOpen(false)
+      setLocaleFormOpen(false)
       setEditingLocale(null)
       await invalidateAll()
     },
@@ -264,6 +266,27 @@ export default function I18nPage() {
     },
     onError: (err: Error) => message.error(err.message),
   })
+
+  const applySearch = () => {
+    setFilters({
+      appCode: draftAppCode,
+      pageCode: draftPageCode.trim(),
+      elementKey: draftElementKey.trim(),
+      localeCode: draftLocaleCode,
+      keyword: draftKeyword.trim(),
+    })
+    setPageNo(1)
+  }
+
+  const resetSearch = () => {
+    setDraftAppCode('')
+    setDraftPageCode('')
+    setDraftElementKey('')
+    setDraftLocaleCode('')
+    setDraftKeyword('')
+    setFilters({ appCode: '', pageCode: '', elementKey: '', localeCode: '', keyword: '' })
+    setPageNo(1)
+  }
 
   const openBatchCreate = () => {
     const initialTranslations: Record<string, string> = {}
@@ -304,7 +327,7 @@ export default function I18nPage() {
       sortOrder: (locales.length + 1) * 10,
       description: '',
     })
-    setLocaleModalOpen(true)
+    setLocaleFormOpen(true)
   }
 
   const openEditLocale = (item: I18nLocaleItem) => {
@@ -318,27 +341,35 @@ export default function I18nPage() {
       sortOrder: item.sortOrder,
       description: item.description,
     })
-    setLocaleModalOpen(true)
+    setLocaleFormOpen(true)
   }
 
-  const openPreview = (initialCode?: string) => {
+  const openPreview = (initialCode?: string, initialApp?: string) => {
     const nextCode = initialCode || filters.pageCode || pageCodesQuery.data?.[0]?.pageCode || 'common'
     setPreviewPageCodes(nextCode)
     setPreviewLocale(filters.localeCode || enabledLocales[0]?.localeCode || 'zh-CN')
-    setPreviewAppCode(filters.appCode || '')
+    setPreviewAppCode(initialApp ?? filters.appCode ?? '')
     setPreviewResult(null)
     setPreviewOpen(true)
   }
 
   const entryColumns: readonly WorkspaceTableColumn<I18nEntryItem>[] = [
     {
+      title: t('v2.col.appCode'),
+      dataIndex: 'appCode',
+      key: 'appCode',
+      width: 120,
+      fieldType: 'enum',
+      render: (val: string) => <Tag>{val}</Tag>,
+    },
+    {
       title: t('v2.col.pageCode'),
       dataIndex: 'pageCode',
       key: 'pageCode',
-      width: 190,
+      width: 200,
       fieldType: 'text',
-      render: (val: string) => (
-        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openPreview(val)}>
+      render: (val: string, row: I18nEntryItem) => (
+        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openPreview(val, row.appCode)}>
           <Typography.Text code>{val}</Typography.Text>
         </Button>
       ),
@@ -347,7 +378,7 @@ export default function I18nPage() {
       title: t('v2.col.elementKey'),
       dataIndex: 'elementKey',
       key: 'elementKey',
-      width: 220,
+      width: 240,
       fieldType: 'text',
       render: (val: string) => <WorkspaceEllipsisText value={val} mono />,
     },
@@ -355,7 +386,7 @@ export default function I18nPage() {
       title: t('v2.col.localeCode'),
       dataIndex: 'localeCode',
       key: 'localeCode',
-      width: 140,
+      width: 145,
       fieldType: 'enum',
       render: (val: string) => (
         <Tag color={val === 'zh-CN' ? 'blue' : val === 'en-US' ? 'purple' : 'cyan'}>
@@ -367,17 +398,9 @@ export default function I18nPage() {
       title: t('v2.col.textValue'),
       dataIndex: 'textValue',
       key: 'textValue',
-      width: 280,
+      width: 300,
       fieldType: 'text',
       render: (val: string) => <WorkspaceEllipsisText value={val} />,
-    },
-    {
-      title: t('v2.col.appCode'),
-      dataIndex: 'appCode',
-      key: 'appCode',
-      width: 120,
-      fieldType: 'enum',
-      render: (val: string) => <Tag>{val}</Tag>,
     },
     {
       title: t('common.status'),
@@ -424,43 +447,38 @@ export default function I18nPage() {
     },
   ]
 
-  const localeColumns: readonly WorkspaceTableColumn<I18nLocaleItem>[] = [
+  const localeModalColumns: ColumnsType<I18nLocaleItem> = [
     {
       title: t('v2.locale.code'),
       dataIndex: 'localeCode',
       key: 'localeCode',
-      width: 140,
-      fieldType: 'text',
+      width: 120,
       render: (val: string) => <Typography.Text code strong>{val}</Typography.Text>,
     },
     {
       title: t('v2.locale.name'),
       dataIndex: 'localeName',
       key: 'localeName',
-      width: 160,
-      fieldType: 'text',
+      width: 130,
     },
     {
       title: t('v2.locale.nativeName'),
       dataIndex: 'nativeName',
       key: 'nativeName',
-      width: 180,
-      fieldType: 'text',
+      width: 140,
     },
     {
       title: t('v2.locale.isDefault'),
       dataIndex: 'isDefault',
       key: 'isDefault',
-      width: 110,
-      fieldType: 'enum',
+      width: 90,
       render: (val: boolean) => (val ? <Tag color="gold">{t('v2.locale.defaultTag')}</Tag> : <Typography.Text type="secondary">-</Typography.Text>),
     },
     {
       title: t('common.status'),
       dataIndex: 'enabled',
       key: 'enabled',
-      width: 100,
-      fieldType: 'enum',
+      width: 85,
       render: (val: boolean) => (
         <Tag color={val ? 'success' : 'default'}>
           {val ? t('common.enabled') : t('common.disabled')}
@@ -471,22 +489,20 @@ export default function I18nPage() {
       title: t('v2.locale.sortOrder'),
       dataIndex: 'sortOrder',
       key: 'sortOrder',
-      width: 90,
-      fieldType: 'number',
+      width: 75,
     },
     {
       title: t('common.description'),
       dataIndex: 'description',
       key: 'description',
-      width: 220,
-      fieldType: 'text',
-      render: (val: string) => <WorkspaceEllipsisText value={val || undefined} />,
+      ellipsis: true,
+      render: (val: string) => val || '-',
     },
     {
       title: t('common.actions'),
       key: 'actions',
-      width: 140,
-      isAction: true,
+      width: 120,
+      fixed: 'right',
       render: (_, row) => (
         <Space size={4}>
           <Button type="link" size="small" disabled={!superAdmin} onClick={() => openEditLocale(row)}>
@@ -511,208 +527,145 @@ export default function I18nPage() {
   return (
     <div className="tianshu-list-page" data-testid="tianshu-i18n-v2-page">
       {!embedded && <AdminPageHeader title={t('title')} />}
-      <Tabs
-        activeKey={activeTab}
-        onChange={(key) => setActiveTab(key as 'entries' | 'locales')}
-        style={{ height: '100%' }}
-        items={[
-          {
-            key: 'entries',
-            label: (
-              <Space size={6}>
-                <TranslationOutlined />
-                <span>{t('v2.tab.entries')}</span>
-                <Tag style={{ margin: 0 }}>{entriesQuery.data?.page.total ?? 0}</Tag>
-              </Space>
-            ),
-            children: (
-              <WorkspaceList
-                ariaLabel={t('v2.tab.entries')}
-                preserveTableOnEmpty
-                pageState={{ loading: false, empty: false, error: null }}
-                filters={
-                  <Space wrap>
-                    {superAdmin && (
-                      <Segmented<EntryScope>
-                        value={scope}
-                        onChange={(next) => {
-                          setScope(next)
-                          setPageNo(1)
-                        }}
-                        options={[
-                          { value: 'PLATFORM', label: t('v2.scope.platform') },
-                          { value: 'TENANT', label: t('v2.scope.tenant') },
-                        ]}
-                      />
-                    )}
-                    <Select
-                      allowClear
-                      showSearch
-                      optionFilterProp="label"
-                      style={{ width: 170 }}
-                      placeholder={t('v2.filter.appCode')}
-                      value={draftAppCode || undefined}
-                      onChange={(val) => setDraftAppCode(val ?? '')}
-                      options={appOptions}
-                    />
-                    <Input
-                      allowClear
-                      style={{ width: 170 }}
-                      placeholder={t('v2.filter.pageCode')}
-                      value={draftPageCode}
-                      onChange={(e) => setDraftPageCode(e.target.value)}
-                      onPressEnter={() => {
-                        setFilters({
-                          appCode: draftAppCode,
-                          pageCode: draftPageCode.trim(),
-                          elementKey: draftElementKey.trim(),
-                          localeCode: draftLocaleCode,
-                          keyword: draftKeyword.trim(),
-                        })
-                        setPageNo(1)
-                      }}
-                    />
-                    <Input
-                      allowClear
-                      style={{ width: 170 }}
-                      placeholder={t('v2.filter.elementKey')}
-                      value={draftElementKey}
-                      onChange={(e) => setDraftElementKey(e.target.value)}
-                    />
-                    <Select
-                      allowClear
-                      showSearch
-                      optionFilterProp="label"
-                      style={{ width: 150 }}
-                      placeholder={t('v2.filter.localeCode')}
-                      value={draftLocaleCode || undefined}
-                      onChange={(val) => setDraftLocaleCode(val ?? '')}
-                      options={locales.map((item) => ({
-                        value: item.localeCode,
-                        label: `${item.localeName} (${item.localeCode})`,
-                      }))}
-                    />
-                    <Input
-                      allowClear
-                      style={{ width: 180 }}
-                      placeholder={t('v2.filter.keyword')}
-                      value={draftKeyword}
-                      onChange={(e) => setDraftKeyword(e.target.value)}
-                    />
-                    <Button
-                      type="primary"
-                      onClick={() => {
-                        setFilters({
-                          appCode: draftAppCode,
-                          pageCode: draftPageCode.trim(),
-                          elementKey: draftElementKey.trim(),
-                          localeCode: draftLocaleCode,
-                          keyword: draftKeyword.trim(),
-                        })
-                        setPageNo(1)
-                      }}
-                    >
-                      {t('common.search')}
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setDraftAppCode('')
-                        setDraftPageCode('')
-                        setDraftElementKey('')
-                        setDraftLocaleCode('')
-                        setDraftKeyword('')
-                        setFilters({ appCode: '', pageCode: '', elementKey: '', localeCode: '', keyword: '' })
-                        setPageNo(1)
-                      }}
-                    >
-                      {t('common.reset')}
-                    </Button>
-                  </Space>
-                }
-                actions={
-                  <Space wrap>
-                    <Button icon={<EyeOutlined />} onClick={() => openPreview()}>
-                      {t('v2.actions.previewRuntime')}
-                    </Button>
-                    <Button icon={<ReloadOutlined />} loading={entriesQuery.isFetching} onClick={() => void entriesQuery.refetch()}>
-                      {t('common.refresh')}
-                    </Button>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openBatchCreate}>
-                      {t('v2.actions.createElement')}
-                    </Button>
-                  </Space>
-                }
-                pagination={{
-                  mode: 'page',
-                  current: pageNo,
-                  pageSize,
-                  total: entriesQuery.data?.page.total ?? 0,
-                  onChange: (nextPage, nextSize) => {
-                    setPageNo(nextPage)
-                    setPageSize(nextSize)
-                  },
-                }}
-                table={
-                  <WorkspaceTable<I18nEntryItem>
-                    rowKey="id"
-                    columns={entryColumns}
-                    dataSource={entriesQuery.data?.records ?? []}
-                    loading={entriesQuery.isFetching}
-                    locale={{ emptyText: t('v2.emptyEntries') }}
-                  />
-                }
-              />
-            ),
+      <WorkspaceList
+        ariaLabel={t('title')}
+        preserveTableOnEmpty
+        pageState={{ loading: false, empty: false, error: null }}
+        search={{
+          defaultVisibleCount: 5,
+          loading: entriesQuery.isFetching,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+          onSearch: applySearch,
+          onReset: resetSearch,
+          items: [
+            <Select
+              key="appCode"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: '100%' }}
+              placeholder={t('v2.filter.appCode')}
+              value={draftAppCode || undefined}
+              onChange={(val) => setDraftAppCode(val ?? '')}
+              options={appOptions}
+            />,
+            <Input
+              key="pageCode"
+              allowClear
+              placeholder={t('v2.filter.pageCode')}
+              value={draftPageCode}
+              onChange={(e) => setDraftPageCode(e.target.value)}
+            />,
+            <Input
+              key="elementKey"
+              allowClear
+              placeholder={t('v2.filter.elementKey')}
+              value={draftElementKey}
+              onChange={(e) => setDraftElementKey(e.target.value)}
+            />,
+            <Select
+              key="localeCode"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: '100%' }}
+              placeholder={t('v2.filter.localeCode')}
+              value={draftLocaleCode || undefined}
+              onChange={(val) => setDraftLocaleCode(val ?? '')}
+              options={locales.map((item) => ({
+                value: item.localeCode,
+                label: `${item.localeName} (${item.localeCode})`,
+              }))}
+            />,
+            <Input
+              key="keyword"
+              allowClear
+              placeholder={t('v2.filter.keyword')}
+              value={draftKeyword}
+              onChange={(e) => setDraftKeyword(e.target.value)}
+            />,
+          ],
+        }}
+        actions={
+          <Space wrap>
+            <Button
+              icon={<GlobalOutlined />}
+              data-testid="btn-manage-locales"
+              onClick={() => setLocaleManagerOpen(true)}
+            >
+              {t('v2.actions.manageLocales')}
+            </Button>
+            <Button icon={<EyeOutlined />} onClick={() => openPreview()}>
+              {t('v2.actions.previewRuntime')}
+            </Button>
+            <Button icon={<ReloadOutlined />} loading={entriesQuery.isFetching} onClick={() => void entriesQuery.refetch()}>
+              {t('common.refresh')}
+            </Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openBatchCreate}>
+              {t('v2.actions.createElement')}
+            </Button>
+          </Space>
+        }
+        pagination={{
+          mode: 'page',
+          current: pageNo,
+          pageSize,
+          total: entriesQuery.data?.page.total ?? 0,
+          onChange: (nextPage, nextSize) => {
+            setPageNo(nextPage)
+            setPageSize(nextSize)
           },
-          {
-            key: 'locales',
-            label: (
-              <Space size={6}>
-                <GlobalOutlined />
-                <span>{t('v2.tab.locales')}</span>
-                <Tag style={{ margin: 0 }}>{locales.length}</Tag>
-              </Space>
-            ),
-            children: (
-              <WorkspaceList
-                ariaLabel={t('v2.tab.locales')}
-                preserveTableOnEmpty
-                pageState={{ loading: false, empty: false, error: null }}
-                filters={
-                  <Space wrap>
-                    <Input
-                      allowClear
-                      style={{ width: 240 }}
-                      placeholder={t('v2.locale.searchPlaceholder')}
-                      value={localeKeyword}
-                      onChange={(e) => setLocaleKeyword(e.target.value)}
-                    />
-                  </Space>
-                }
-                actions={
-                  <Space wrap>
-                    <Button icon={<ReloadOutlined />} loading={localesQuery.isFetching} onClick={() => void localesQuery.refetch()}>
-                      {t('common.refresh')}
-                    </Button>
-                    <Button type="primary" icon={<PlusOutlined />} disabled={!superAdmin} onClick={openCreateLocale}>
-                      {t('v2.actions.createLocale')}
-                    </Button>
-                  </Space>
-                }
-                table={
-                  <WorkspaceTable<I18nLocaleItem>
-                    rowKey="id"
-                    columns={localeColumns}
-                    dataSource={filteredLocales}
-                    loading={localesQuery.isFetching}
-                    locale={{ emptyText: t('common.empty') }}
-                  />
-                }
-              />
-            ),
-          },
-        ]}
+        }}
+        table={
+          <WorkspaceTable<I18nEntryItem>
+            rowKey="id"
+            columns={entryColumns}
+            dataSource={entriesQuery.data?.records ?? []}
+            loading={entriesQuery.isFetching}
+            locale={{ emptyText: t('v2.emptyEntries') }}
+          />
+        }
       />
+
+      {/* Locale Management Modal */}
+      <Modal
+        open={localeManagerOpen}
+        title={t('v2.modal.manageLocalesTitle')}
+        width={940}
+        footer={null}
+        onCancel={() => setLocaleManagerOpen(false)}
+      >
+        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <Input
+              allowClear
+              style={{ width: 260 }}
+              placeholder={t('v2.locale.searchPlaceholder')}
+              value={localeKeyword}
+              onChange={(e) => setLocaleKeyword(e.target.value)}
+            />
+            <Space>
+              <Button icon={<ReloadOutlined />} loading={localesQuery.isFetching} onClick={() => void localesQuery.refetch()}>
+                {t('common.refresh')}
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} disabled={!superAdmin} onClick={openCreateLocale}>
+                {t('v2.actions.createLocale')}
+              </Button>
+            </Space>
+          </div>
+          <Table<I18nLocaleItem>
+            rowKey="id"
+            size="small"
+            columns={localeModalColumns}
+            dataSource={filteredLocales}
+            loading={localesQuery.isFetching}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: t('common.empty') }}
+          />
+        </Space>
+      </Modal>
 
       {/* Batch Create Element across all enabled locales */}
       <Modal
@@ -867,7 +820,7 @@ export default function I18nPage() {
 
       {/* Create / Edit Locale Modal */}
       <Modal
-        open={localeModalOpen}
+        open={localeFormOpen}
         title={editingLocale ? t('v2.modal.editLocaleTitle') : t('v2.modal.createLocaleTitle')}
         width={520}
         destroyOnHidden
@@ -875,7 +828,7 @@ export default function I18nPage() {
         okText={t('common.save')}
         cancelText={t('common.cancel')}
         onCancel={() => {
-          setLocaleModalOpen(false)
+          setLocaleFormOpen(false)
           setEditingLocale(null)
         }}
         onOk={() => {
