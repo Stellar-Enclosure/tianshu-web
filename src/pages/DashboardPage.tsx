@@ -34,7 +34,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ddcApi } from '../api/client'
 import { pageAiResources } from '../api/ai'
-import { pageI18nPages } from '../api/i18n'
+import { i18nV2Api } from '../api/i18nV2'
 import { modelingRequest, type ModelingPageData } from '../api/modeling'
 import { searchSiResources } from '../api/si'
 import type { DdcApp, DdcBiz, DdcEnv } from '../api/types'
@@ -395,13 +395,8 @@ export default function DashboardPage() {
 
   const i18nQuery = useQuery({
     enabled: canReadMetadata,
-    queryKey: ['tianshu', 'dashboard', 'i18n', bizCode, envCode],
-    queryFn: ({ signal }) => pageI18nPages({
-      ...(bizCode ? { bizCode } : {}),
-      ...(envCode ? { env: envCode } : {}),
-      pageNo: 1,
-      pageSize: 100,
-    }, { signal }),
+    queryKey: ['tianshu', 'dashboard', 'i18n-v2'],
+    queryFn: ({ signal }) => i18nV2Api.listPageCodes(undefined, signal),
     staleTime: 30_000,
   })
 
@@ -434,19 +429,19 @@ export default function DashboardPage() {
   const mcps = useMemo(() => mcpsQuery.data?.records ?? [], [mcpsQuery.data])
   const prompts = useMemo(() => promptsQuery.data?.records ?? [], [promptsQuery.data])
   const skills = useMemo(() => skillsQuery.data?.records ?? [], [skillsQuery.data])
-  const i18nPages = useMemo(() => i18nQuery.data?.records ?? [], [i18nQuery.data])
+  const i18nPages = useMemo(() => i18nQuery.data ?? [], [i18nQuery.data])
 
   const agentsTotal = agentsQuery.data?.page.total ?? agents.length
   const mcpsTotal = mcpsQuery.data?.page.total ?? mcps.length
   const promptsTotal = promptsQuery.data?.page.total ?? prompts.length
   const skillsTotal = skillsQuery.data?.page.total ?? skills.length
-  const i18nTotal = i18nQuery.data?.page.total ?? i18nPages.length
+  const i18nTotal = i18nPages.length
 
   const agentsPublished = useMemo(() => agents.filter((item) => item.lifecycleStatus === 'PUBLISHED').length, [agents])
   const mcpsPublished = useMemo(() => mcps.filter((item) => item.lifecycleStatus === 'PUBLISHED').length, [mcps])
   const promptsPublished = useMemo(() => prompts.filter((item) => item.currentVersionNo != null).length, [prompts])
   const skillsPublished = useMemo(() => skills.filter((item) => item.currentVersionNo != null).length, [skills])
-  const i18nPublished = useMemo(() => i18nPages.filter((item) => item.publishedVersion != null).length, [i18nPages])
+  const i18nPublished = useMemo(() => i18nPages.reduce((sum, item) => sum + item.entryCount, 0), [i18nPages])
 
   const filteredBizs = useMemo(
     () => (bizCode ? bizs.filter((item) => item.bizCode === bizCode) : bizs),

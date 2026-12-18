@@ -157,13 +157,12 @@ vi.mock('../api/ai', () => ({
   }),
 }))
 
-vi.mock('../api/i18n', () => ({
-  pageI18nPages: vi.fn(() => Promise.resolve({
-    records: [
-      { id: '1', bizCode: 'ziwei', namespaceCode: 'default', env: 'test', appCode: 'tianshu', pageCode: 'common', name: 'Common', defaultLocale: 'zh-CN', revision: '1', publishedVersion: '1' },
-    ],
-    page: { total: 1, pageNo: 1, pageSize: 100, pages: 1, hasNext: false, hasPrevious: false },
-  })),
+vi.mock('../api/i18nV2', () => ({
+  i18nV2Api: {
+    listPageCodes: vi.fn(() => Promise.resolve([
+      { appCode: 'common', pageCode: 'common', elementCount: 15, entryCount: 30 },
+    ])),
+  },
 }))
 
 vi.mock('../api/modeling', () => ({

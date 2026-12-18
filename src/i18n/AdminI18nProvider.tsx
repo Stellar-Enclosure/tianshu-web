@@ -9,6 +9,7 @@ import {useAuth} from '../auth/AuthContext'
 import {getDdcRequestContext} from '../api/client'
 import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import {getAdminI18nBootstrap, getAdminI18nBundle, getPublicI18nBundle, type AdminI18nBootstrap} from '../api/adminI18n'
+import {i18nV2Api} from '../api/i18nV2'
 import bundledCatalogs from '../test/i18nCatalogs.json'
 import {adminAntdLocale} from './antdLocale'
 import {getPortalLocaleHost} from './portalLocale'
@@ -90,7 +91,17 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
       const lang = language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
       const pageDict = catalogMap[pageCode]?.[lang] ?? {}
       const commonDict = catalogMap.common?.[lang] ?? {}
-      const merged = pageCode === 'common' ? commonDict : {...commonDict, ...pageDict}
+      let remoteDict: Record<string, string> = {}
+      try {
+        const codes = pageCode === 'common' ? 'common' : `common,${pageCode}`
+        const runtime = await i18nV2Api.queryRuntimePages({ pageCodes: codes, locale: lang, appCode: 'tianshu' }, signal)
+        remoteDict = runtime?.elements ?? {}
+      } catch {
+        // Gracefully keep bundled fallback when runtime endpoint is unavailable
+      }
+      const merged = pageCode === 'common'
+        ? {...commonDict, ...remoteDict}
+        : {...commonDict, ...pageDict, ...remoteDict}
       const localI18n = createInstance()
       await localI18n.init({lng: lang, fallbackLng: false, keySeparator: false, nsSeparator: false,
         resources: {[lang]: {translation: merged}}, interpolation: {escapeValue: false, skipOnVariables: true}})
@@ -267,8 +278,30 @@ function PortalLocaleSync() {
   const {authorized, locale, bootstrap, changeLocale} = useAdminI18n()
   const host = getPortalLocaleHost()
   useEffect(() => {
-    if (!host || !authorized || !bootstrap) return
-    return host.connect({locale, locales: bootstrap.locales, changeLocale})
+    const onLocaleEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<unknown>).detail
+      if (typeof detail === 'string' && detail.trim()) {
+        void changeLocale(detail.trim())
+      }
+    }
+    window.addEventListener('stellar:locale-change', onLocaleEvent)
+    let removeParent: (() => void) | undefined
+    try {
+      if (window.parent && window.parent !== window) {
+        const pw = window.parent
+        pw.addEventListener('stellar:locale-change', onLocaleEvent)
+        removeParent = () => pw.removeEventListener('stellar:locale-change', onLocaleEvent)
+      }
+    } catch { /* ignore cross-origin parent */ }
+    return () => {
+      window.removeEventListener('stellar:locale-change', onLocaleEvent)
+      removeParent?.()
+    }
+  }, [changeLocale])
+  useEffect(() => {
+    if (!host || !authorized) return
+    const locales = bootstrap?.locales ?? ['zh-CN', 'en-US']
+    return host.connect({locale, locales, changeLocale})
   }, [host, authorized, locale, bootstrap, changeLocale])
   return null
 }
