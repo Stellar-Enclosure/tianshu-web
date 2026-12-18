@@ -20,7 +20,7 @@ import {
 } from 'antd'
 import type { DataNode } from 'antd/es/tree'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { BlockerFunction } from 'react-router-dom'
 import { DdcApiError, getDdcRequestContext } from '../api/client'
 import {
@@ -176,6 +176,7 @@ export default function AiResourceEditorPage() {
 function AiResourceEditorInner({ id, sessionScope }: { id: string; sessionScope: string }) {
   const { t, locale } = usePageMessages('tianshu.ai.editor')
   const { embedded, setLeaveGuard, clearLeaveGuard } = useEmbeddedWorkbench()
+  const { pathname } = useLocation()
   const fieldsWritable = useDdcWritable('DdcAiDraftCommand')
   const mayMutate = useDdcPermission('tianshu.button.AiResourceEditorPage.ai_write') && fieldsWritable
   const { message, modal } = App.useApp()
@@ -185,7 +186,12 @@ function AiResourceEditorInner({ id, sessionScope }: { id: string; sessionScope:
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedTab, setSelectedTab] = useState(() => searchParams.has('versionNo') ? 'versions' : 'draft')
   const activeTab = searchParams.has('versionNo') ? 'versions' : selectedTab
-  const entityTabKey = id ? JSON.stringify(['tianshu', 'tianshu.page.aiEditor', id]) : '["tianshu","tianshu.page.aiEditor"]'
+  const pageId = pathname.startsWith('/ai/prompts/')
+    ? 'tianshu.page.prompts.detail'
+    : pathname.startsWith('/ai/skills/')
+      ? 'tianshu.page.skills.detail'
+      : 'tianshu.page.aiEditor'
+  const entityTabKey = id ? JSON.stringify(['tianshu', pageId, id]) : JSON.stringify(['tianshu', pageId])
   const entitySnapshotKey = makeWorkbenchSnapshotKey(sessionScope, entityTabKey)
   const [savedEntitySnapshot] = useState(() => readWorkbenchSnapshot<EditorEntitySnapshot>(entitySnapshotKey))
 

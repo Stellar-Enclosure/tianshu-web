@@ -31,6 +31,15 @@ const GROUP_LABELS: Readonly<
 }
 
 export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
+  // Top-level Overview Dashboard
+  {
+    pageId: 'tianshu.page.dashboard',
+    pattern: '/dashboard',
+    pageResourceKey: 'tianshu.page.dashboard',
+    menuResourceKey: 'tianshu.menu.dashboard',
+    navLabelKey: 'nav.dashboard',
+    defaultLabel: 'Overview & Reports',
+  },
   // Agent & AI Assets
   {
     pageId: 'tianshu.page.siAgents',
@@ -77,22 +86,44 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     defaultGroupLabel: GROUP_LABELS['ai-resources'].fallback,
   },
   {
+    pageId: 'tianshu.page.prompts.detail',
+    pattern: '/ai/prompts/:id',
+    pageResourceKey: 'tianshu.page.aiEditor',
+    navLabelKey: 'nav.promptsDetail',
+    defaultLabel: 'Edit Prompt',
+    identityParams: ['id'],
+    queryKeys: ['versionNo'],
+  },
+  {
+    pageId: 'tianshu.page.skills.detail',
+    pattern: '/ai/skills/:id',
+    pageResourceKey: 'tianshu.page.aiEditor',
+    navLabelKey: 'nav.skillsDetail',
+    defaultLabel: 'Edit Skill',
+    identityParams: ['id'],
+    queryKeys: ['versionNo'],
+  },
+  {
     pageId: 'tianshu.page.aiEditor',
     pattern: '/ai/resources/:id',
     pageResourceKey: 'tianshu.page.aiEditor',
-    defaultLabel: 'Prompt and Skill editor',
+    navLabelKey: 'nav.aiEditor',
+    defaultLabel: 'Prompt / Skill Editor',
     identityParams: ['id'],
+    queryKeys: ['versionNo'],
   },
   {
     pageId: 'tianshu.page.siAgents.new',
     pattern: '/si/agents/new',
     pageResourceKey: 'tianshu.page.siAgents',
+    navLabelKey: 'nav.siAgentsNew',
     defaultLabel: 'Register Agent',
   },
   {
     pageId: 'tianshu.page.siAgents.detail',
     pattern: '/si/agents/:id',
     pageResourceKey: 'tianshu.page.siAgents',
+    navLabelKey: 'nav.siAgentsDetail',
     defaultLabel: 'Edit Agent',
     identityParams: ['id'],
   },
@@ -100,12 +131,14 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     pageId: 'tianshu.page.siMcps.new',
     pattern: '/si/mcps/new',
     pageResourceKey: 'tianshu.page.siMcps',
+    navLabelKey: 'nav.siMcpsNew',
     defaultLabel: 'Register MCP Server',
   },
   {
     pageId: 'tianshu.page.siMcps.detail',
     pattern: '/si/mcps/:id',
     pageResourceKey: 'tianshu.page.siMcps',
+    navLabelKey: 'nav.siMcpsDetail',
     defaultLabel: 'Edit MCP Server',
     identityParams: ['id'],
   },
@@ -113,14 +146,16 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     pageId: 'tianshu.page.siEditor.new',
     pattern: '/si/resources/new',
     pageResourceKey: 'tianshu.page.siEditor',
-    defaultLabel: 'New Agent or MCP',
+    navLabelKey: 'nav.siEditorNew',
+    defaultLabel: 'New Agent / MCP',
     queryKeys: ['kind'],
   },
   {
     pageId: 'tianshu.page.siEditor',
     pattern: '/si/resources/:id',
     pageResourceKey: 'tianshu.page.siEditor',
-    defaultLabel: 'Agent and MCP editor',
+    navLabelKey: 'nav.siEditor',
+    defaultLabel: 'Agent / MCP Editor',
     identityParams: ['id'],
   },
   // System Metadata

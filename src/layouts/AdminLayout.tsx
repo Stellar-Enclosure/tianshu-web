@@ -5,6 +5,7 @@ import {
   AppstoreOutlined,
   AuditOutlined,
   BankOutlined,
+  BarChartOutlined,
   CloudOutlined,
   ClusterOutlined,
   DatabaseOutlined,
@@ -37,6 +38,7 @@ interface WujieRuntimeWindow extends Window {
 
 // 平台自己的导航树；shared 只负责左侧递归树的渲染与高亮。
 const navigation: readonly EnterpriseNavigationItem[] = [
+  { key: 'dashboard', label: 'nav.dashboard', path: '/dashboard', icon: <BarChartOutlined /> },
   { key: 'ai-resources', label: 'nav.aiResources', icon: <DeploymentUnitOutlined />, children: [
     { key: 'si-agents', label: 'nav.siAgents', path: '/si/agents', icon: <ClusterOutlined /> },
     { key: 'si-mcps', label: 'nav.siMcps', path: '/si/mcps', icon: <LinkOutlined /> },

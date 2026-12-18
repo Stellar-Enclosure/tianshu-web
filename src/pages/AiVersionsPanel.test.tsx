@@ -151,6 +151,8 @@ const renderPanel = (
   resourceUnavailable = false,
 ) => {
   const router = createMemoryRouter([
+    { path: '/ai/prompts/:id', element: <div>Target Prompt</div> },
+    { path: '/ai/skills/:id', element: <div>Target Skill</div> },
     { path: '/ai/resources/:id', element: <AiVersionsPanel resource={resource} draftDirty={draftDirty} resourceUnavailable={resourceUnavailable} onResourceChanged={onResourceChanged} onPendingOperationChange={onPendingOperationChange} /> },
   ], { initialEntries: ['/ai/resources/810001'] })
   const queryClient = createDdcQueryClient()
@@ -315,7 +317,7 @@ describe('AiVersionsPanel', () => {
     expect(screen.getByText('已创建独立目标资源')).toBeInTheDocument()
     expect(screen.getByText(/来源版本ID 9002/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '查看目标版本' }))
-    expect(router.state.location.pathname).toBe('/ai/resources/810002')
+    expect(router.state.location.pathname).toBe('/ai/prompts/810002')
     expect(router.state.location.search).toBe('?versionNo=4')
   }, 10000)
 

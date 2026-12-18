@@ -113,7 +113,7 @@ function AiResourcesPageInner({ kind }: Props) {
       message.success(t('resources.created'))
       await queryClient.invalidateQueries({ queryKey: ddcAiQueryKeys.all() })
       setCreateOpen(false)
-      navigate(`/ai/resources/${encodeURIComponent(result.resource.id)}`)
+      navigate(`/ai/${kind === 'PROMPT' ? 'prompts' : 'skills'}/${encodeURIComponent(result.resource.id)}`)
     },
     onError: (error: unknown) => setCreateFailure({ error }),
   })
@@ -227,7 +227,7 @@ function AiResourcesPageInner({ kind }: Props) {
       isAction: true,
       render: (_: unknown, row) => (
         <Space>
-          <Button type="link" size="small" onClick={() => navigate(`/ai/resources/${encodeURIComponent(row.id)}`)}>
+          <Button type="link" size="small" onClick={() => navigate(`/ai/${kind === 'PROMPT' ? 'prompts' : 'skills'}/${encodeURIComponent(row.id)}`)}>
             {t('common.edit')}
           </Button>
           <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" danger type="link" size="small" onClick={() => confirmDelete(row)}>

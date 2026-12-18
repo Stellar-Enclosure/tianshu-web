@@ -89,7 +89,9 @@ const createdResource: DdcAiResourceResult = {
 const renderPage = (entry = '/ai/prompts') => {
   const router = createMemoryRouter([
     { path: '/ai/prompts', element: <AiResourcesPage kind="PROMPT" /> },
+    { path: '/ai/prompts/:id', element: <div>Prompt 编辑页</div> },
     { path: '/ai/skills', element: <AiResourcesPage kind="SKILL" /> },
+    { path: '/ai/skills/:id', element: <div>Skill 编辑页</div> },
     { path: '/ai/resources/:id', element: <div>资源编辑页</div> },
   ], { initialEntries: [entry] })
   const queryClient = createDdcQueryClient()
@@ -165,7 +167,7 @@ describe('AiResourcesPage', () => {
       description: 'description',
       draft: { promptText: '  原文  \n', nodes: [] },
     }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ai/resources/810002'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ai/prompts/810002'))
   })
 
   it('does not present a forbidden scope as an empty list or create destination', async () => {

@@ -86,7 +86,7 @@ function SessionMessages({identity, authorized, children, pageCode}: {identity: 
   const load = useCallback(async (pageCode: string, language: string, refresh = false, signal?: AbortSignal): Promise<AdminMessages> => {
     const isTianquanSession = authorization?.snapshot.issuer === TIANQUAN_SESSION_ISSUER
     const catalogMap = bundledCatalogs as Record<string, Record<string, Record<string, string>>>
-    if (authorized && (isTianquanSession || pageCode === 'tianshu.modeling')) {
+    if (authorized && (isTianquanSession || pageCode === 'tianshu.modeling' || pageCode === 'tianshu.dashboard')) {
       const lang = language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
       const pageDict = catalogMap[pageCode]?.[lang] ?? {}
       const commonDict = catalogMap.common?.[lang] ?? {}

@@ -151,7 +151,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
       key: 'resourceKey',
       fieldType: 'text',
       render: (val: string, record: SiResourceItem) => (
-        <Button type="link" size="small" onClick={() => navigate(`/si/resources/${record.id}`)}>
+        <Button type="link" size="small" onClick={() => navigate(editorPathFor(record.kind, record.id))}>
           {val}
         </Button>
       ),

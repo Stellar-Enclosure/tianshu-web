@@ -72,6 +72,7 @@ const evaluatorFor = (snapshot: ReturnType<typeof permissionSnapshot>) => ({
 })
 
 const SPEC_TIANSHU_PATTERNS = [
+  '/dashboard',
   '/si/agents',
   '/si/agents/new',
   '/si/agents/:id',
@@ -81,7 +82,9 @@ const SPEC_TIANSHU_PATTERNS = [
   '/si/resources/new',
   '/si/resources/:id',
   '/ai/prompts',
+  '/ai/prompts/:id',
   '/ai/skills',
+  '/ai/skills/:id',
   '/ai/resources/:id',
   '/bizs',
   '/envs',
@@ -96,9 +99,9 @@ const SPEC_TIANSHU_PATTERNS = [
 ] as const
 
 describe('tianshu workbench routes', () => {
-  it('registers all 21 metadata/modeling/AI/SI templates and excludes retired and migrated routes', () => {
+  it('registers all 24 dashboard/metadata/modeling/AI/SI templates and excludes retired and migrated routes', () => {
     const patterns = tianshuWorkbenchRoutes.map((route) => route.pattern)
-    expect(patterns).toHaveLength(21)
+    expect(patterns).toHaveLength(24)
     expect(new Set(patterns)).toEqual(new Set(SPEC_TIANSHU_PATTERNS))
     expect(patterns).not.toContain('/login')
     expect(patterns).not.toContain('/registry')
@@ -129,8 +132,16 @@ describe('tianshu workbench routes', () => {
     const fullSnapshot = permissionSnapshot('1001')
     const fullEvaluator = evaluatorFor(fullSnapshot)
     const allPages = buildTianshuCatalogPages(fullEvaluator, (key, fallback) => fallback ?? key)
-    expect(allPages).toHaveLength(21)
+    expect(allPages).toHaveLength(24)
     expect(allPages.filter((page) => Boolean(page.groupKey))).toHaveLength(14)
+    expect(allPages.find((page) => page.pattern === '/dashboard')?.label).toBe('Overview & Reports')
+    expect(allPages.find((page) => page.pattern === '/si/agents/new')?.label).toBe('Register Agent')
+    expect(allPages.find((page) => page.pattern === '/si/agents/:id')?.label).toBe('Edit Agent')
+    expect(allPages.find((page) => page.pattern === '/si/mcps/new')?.label).toBe('Register MCP Server')
+    expect(allPages.find((page) => page.pattern === '/si/mcps/:id')?.label).toBe('Edit MCP Server')
+    expect(allPages.find((page) => page.pattern === '/ai/prompts/:id')?.label).toBe('Edit Prompt')
+    expect(allPages.find((page) => page.pattern === '/ai/skills/:id')?.label).toBe('Edit Skill')
+    expect(allPages.some((page) => page.label.includes('SI 原子资源'))).toBe(false)
     expect(allPages.find((page) => page.pattern === '/si/resources/new')?.groupKey).toBeUndefined()
 
     const readOnlySnapshot = {

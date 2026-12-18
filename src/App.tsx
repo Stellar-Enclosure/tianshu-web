@@ -18,6 +18,7 @@ import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/rea
 import {AuthProvider, useAuth} from './auth/AuthContext'
 import {RequireAuth} from './auth/RouteGuards'
 import AdminLayout from './layouts/AdminLayout'
+import DashboardPage from './pages/DashboardPage'
 import BizsPage from './pages/BizsPage'
 import EnvPage from './pages/EnvPage'
 import AppsPage from './pages/AppsPage'
@@ -80,6 +81,7 @@ const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: strin
 })
 
 const businessChildren = [
+  businessPage('dashboard', 'tianshu.page.dashboard', 'tianshu.dashboard', <DashboardPage />),
   businessPage('si/agents', 'tianshu.page.siAgents', 'tianshu.si', <SiCatalogPage key="AGENT" fixedKind="AGENT" />),
   businessPage('si/agents/new', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage key="AGENT_NEW" />),
   businessPage('si/agents/:id', 'tianshu.page.siAgents', 'tianshu.si', <AgentEditorPage />),
@@ -90,7 +92,9 @@ const businessChildren = [
   businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('ai/prompts', 'tianshu.page.prompts', 'tianshu.ai.resources', <AiResourcesPage key="PROMPT" kind="PROMPT" />),
+  businessPage('ai/prompts/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('ai/skills', 'tianshu.page.skills', 'tianshu.ai.resources', <AiResourcesPage key="SKILL" kind="SKILL" />),
+  businessPage('ai/skills/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('ai/resources/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('bizs', 'tianshu.page.bizs', 'tianshu.bizs', <BizsPage />),
   businessPage('envs', 'tianshu.page.envs', 'tianshu.envs', <EnvPage />),
@@ -127,8 +131,8 @@ const routes = [
       </AuthProvider>
     ),
     children: [
-      {index: true, element: <Navigate to="/si/agents" replace />},
-      {path: 'workbench', element: <Navigate to="/si/agents" replace />},
+      {index: true, element: <Navigate to="/dashboard" replace />},
+      {path: 'workbench', element: <Navigate to="/dashboard" replace />},
       ...businessChildren,
     ],
   },
@@ -325,9 +329,11 @@ export default function App() {
               }
               return {ok: true}
             }
-            const targetPath = (presentation.target.path === '/workbench' || presentation.target.path === '/si/catalog')
-              ? '/si/agents'
-              : presentation.target.path
+            const targetPath = (presentation.target.path === '/' || presentation.target.path === '/workbench')
+              ? '/dashboard'
+              : presentation.target.path === '/si/catalog'
+                ? '/si/agents'
+                : presentation.target.path
             const matched = matchTianshuRoute(targetPath)
             if (!matched) {
               return {ok: false, code: 'NOT_FOUND'}

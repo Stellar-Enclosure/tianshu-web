@@ -336,7 +336,7 @@ export default function AiVersionsPanel({
               )}
               <Button
                 type="link"
-                onClick={() => navigate(`/ai/resources/${encodeURIComponent(lastReceipt.resourceId)}?versionNo=${encodeURIComponent(lastReceipt.targetVersionNo)}`)}
+                onClick={() => navigate(`/ai/${resource.kind === 'PROMPT' ? 'prompts' : 'skills'}/${encodeURIComponent(lastReceipt.resourceId)}?versionNo=${encodeURIComponent(lastReceipt.targetVersionNo)}`)}
               >
                 {t('versions.viewTarget')}
               </Button>
