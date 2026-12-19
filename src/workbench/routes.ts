@@ -86,6 +86,17 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
     defaultGroupLabel: GROUP_LABELS['ai-resources'].fallback,
   },
   {
+    pageId: 'tianshu.page.siShareApprovals',
+    pattern: '/si/share-approvals',
+    pageResourceKey: 'tianshu.page.siShareApprovals',
+    menuResourceKey: 'tianshu.menu.siShareApprovals',
+    navLabelKey: 'nav.siShareApprovals',
+    defaultLabel: 'SI Share Approvals',
+    groupKey: 'ai-resources',
+    groupLabelKey: GROUP_LABELS['ai-resources'].labelKey,
+    defaultGroupLabel: GROUP_LABELS['ai-resources'].fallback,
+  },
+  {
     pageId: 'tianshu.page.prompts.detail',
     pattern: '/ai/prompts/:id',
     pageResourceKey: 'tianshu.page.aiEditor',

@@ -44,6 +44,7 @@ const navigation: readonly EnterpriseNavigationItem[] = [
     { key: 'si-mcps', label: 'nav.siMcps', path: '/si/mcps', icon: <LinkOutlined /> },
     { key: 'ai-prompts', label: 'nav.prompts', path: '/ai/prompts', icon: <FileTextOutlined /> },
     { key: 'ai-skills', label: 'nav.skills', path: '/ai/skills', icon: <DatabaseOutlined /> },
+    { key: 'si-share-approvals', label: 'nav.siShareApprovals', path: '/si/share-approvals', icon: <AuditOutlined /> },
   ] },
   { key: 'metadata', label: 'nav.metadata', icon: <PartitionOutlined />, children: [
     { key: 'bizs', label: 'nav.bizs', path: '/bizs', icon: <PartitionOutlined /> },

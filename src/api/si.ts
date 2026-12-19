@@ -2,6 +2,7 @@ import { createDdcTenantQueryKey } from '../query/queryClient'
 import { ddcApi, ddcMutationApi, ddcPageApi, requireDdcExpectedTenantId, type DdcRequestOptions } from './client'
 import type {
   PageResultRecord,
+  SiAdjustVisibilityCommand,
   SiBindingCommand,
   SiBindingItem,
   SiCreateCommand,
@@ -11,12 +12,17 @@ import type {
   SiReferenceItem,
   SiResourceItem,
   SiResourceKind,
+  SiReviewShareRequestCommand,
   SiSearchParams,
   SiSemanticSearchResult,
+  SiShareRequestItem,
+  SiShareRequestSearchParams,
+  SiSubmitShareRequestCommand,
   SiVersionItem,
 } from './types'
 
 const SI_BASE_PATH = '/api/v1/tianshu/si/resources'
+const SI_SHARE_REQUESTS_PATH = '/api/v1/tianshu/si/share-requests'
 type RequestOptions = Pick<DdcRequestOptions, 'signal'>
 
 const toQueryString = (values: Record<string, string | number | undefined>): string => {
@@ -43,6 +49,8 @@ export const ddcSiQueryKeys = {
     [...createDdcTenantQueryKey('si'), 'version', String(id), String(versionNo)] as const,
   references: (id: string | number, versionNo: number | string, direction: 'OUTBOUND' | 'INBOUND') =>
     [...createDdcTenantQueryKey('si'), 'references', String(id), String(versionNo), direction] as const,
+  shareRequests: (params: SiShareRequestSearchParams) =>
+    [...createDdcTenantQueryKey('si'), 'shareRequests', params] as const,
 }
 
 export async function searchSiResources(
@@ -188,5 +196,100 @@ export async function reindexSiResource(id: string | number, versionId?: number)
   await ddcMutationApi<void>(
     `${SI_BASE_PATH}/${encodeURIComponent(String(id))}/reindex${toQueryString({ versionId })}`,
     { method: 'POST' },
+  )
+}
+
+export async function pageSiShareRequests(
+  params: SiShareRequestSearchParams,
+  options: RequestOptions = {},
+): Promise<PageResultRecord<SiShareRequestItem>> {
+  requireTenant()
+  const query: Record<string, string | number | undefined> = {
+    status: params.status,
+    mine: params.mine !== undefined ? String(params.mine) : undefined,
+    resourceId: params.resourceId,
+    kind: params.kind,
+    keyword: params.keyword,
+    pageNo: params.pageNo,
+    pageSize: params.pageSize,
+  }
+  return ddcPageApi<SiShareRequestItem>(
+    `${SI_SHARE_REQUESTS_PATH}${toQueryString(query)}`,
+    { method: 'GET', ...options },
+  )
+}
+
+export async function submitSiShareRequest(command: SiSubmitShareRequestCommand): Promise<SiShareRequestItem> {
+  return ddcMutationApi<SiShareRequestItem>(SI_SHARE_REQUESTS_PATH, {
+    method: 'POST',
+    body: {
+      ...command,
+      resourceId: Number(command.resourceId),
+    },
+  })
+}
+
+export async function withdrawSiShareRequest(
+  requestId: string | number,
+  expectedVersion?: number,
+): Promise<SiShareRequestItem> {
+  return ddcMutationApi<SiShareRequestItem>(
+    `${SI_SHARE_REQUESTS_PATH}/${encodeURIComponent(String(requestId))}/withdraw`,
+    {
+      method: 'POST',
+      body: expectedVersion !== undefined ? { expectedVersion } : {},
+    },
+  )
+}
+
+export async function approveSiShareRequest(
+  requestId: string | number,
+  command: SiReviewShareRequestCommand = {},
+): Promise<SiShareRequestItem> {
+  return ddcMutationApi<SiShareRequestItem>(
+    `${SI_SHARE_REQUESTS_PATH}/${encodeURIComponent(String(requestId))}/approve`,
+    {
+      method: 'POST',
+      body: command,
+    },
+  )
+}
+
+export async function rejectSiShareRequest(
+  requestId: string | number,
+  command: SiReviewShareRequestCommand = {},
+): Promise<SiShareRequestItem> {
+  return ddcMutationApi<SiShareRequestItem>(
+    `${SI_SHARE_REQUESTS_PATH}/${encodeURIComponent(String(requestId))}/reject`,
+    {
+      method: 'POST',
+      body: command,
+    },
+  )
+}
+
+export async function adjustSiResourceVisibility(
+  resourceId: string | number,
+  command: SiAdjustVisibilityCommand,
+): Promise<SiResourceItem> {
+  return ddcMutationApi<SiResourceItem>(
+    `${SI_BASE_PATH}/${encodeURIComponent(String(resourceId))}/visibility`,
+    {
+      method: 'PUT',
+      body: command,
+    },
+  )
+}
+
+export async function revokeSiResourceShare(
+  resourceId: string | number,
+  expectedVersion?: number,
+): Promise<SiResourceItem> {
+  return ddcMutationApi<SiResourceItem>(
+    `${SI_BASE_PATH}/${encodeURIComponent(String(resourceId))}/revoke-share`,
+    {
+      method: 'POST',
+      body: expectedVersion !== undefined ? { expectedVersion } : {},
+    },
   )
 }

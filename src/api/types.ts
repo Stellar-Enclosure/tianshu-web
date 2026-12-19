@@ -589,6 +589,9 @@ export type SiResourceKind = 'AGENT' | 'MCP' | 'PROMPT' | 'SKILL'
 export type SiLifecycleStatus = 'DRAFT' | 'PUBLISHED' | 'DEPRECATED' | 'ARCHIVED'
 export type SiBindingStatus = 'ACTIVE' | 'INACTIVE'
 export type SiSourceType = 'CONSOLE' | 'AUTO_REPORTED' | 'GITOPS'
+export type SiVisibilityScope = 'SELF' | 'DEPT' | 'DEPT_AND_SUB' | 'ORG' | 'ORG_AND_SUB' | 'REGION' | 'TENANT' | 'PLATFORM'
+export type SiOrigin = 'PLATFORM_GITOPS' | 'CONSOLE' | 'AGENT_SELF_INSTALL'
+export type SiShareRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'EXPIRED'
 
 export type SiResourceItem = {
   id: string | number
@@ -613,6 +616,10 @@ export type SiResourceItem = {
   publishedTime?: string | null
   createTime?: string
   updateTime?: string
+  ownerUserId?: string | number | null
+  visibilityScope?: SiVisibilityScope
+  scopeTargets?: string[]
+  origin?: SiOrigin
 }
 
 export type SiVersionItem = {
@@ -760,4 +767,55 @@ export type SiBindingCommand = {
   kind: SiResourceKind
   resourceKey: string
   pinnedVersionNo?: number | null
+}
+
+export type SiShareRequestItem = {
+  id: string | number
+  tenantId: string | number
+  resourceId: string | number
+  resourceKey: string
+  displayName: string
+  kind: SiResourceKind
+  currentScope: SiVisibilityScope
+  targetScope: SiVisibilityScope
+  targetIds?: string[]
+  applicantUserId: string | number
+  applicantUsername?: string
+  reason?: string
+  requestStatus: SiShareRequestStatus
+  reviewerUserId?: string | number | null
+  reviewerUsername?: string | null
+  reviewComment?: string | null
+  reviewedTime?: string | null
+  version: number
+  createTime?: string
+  updateTime?: string
+}
+
+export type SiShareRequestSearchParams = {
+  status?: string
+  mine?: boolean
+  resourceId?: string | number
+  kind?: SiResourceKind
+  keyword?: string
+  pageNo?: number
+  pageSize?: number
+}
+
+export type SiSubmitShareRequestCommand = {
+  resourceId: string | number
+  targetScope: Exclude<SiVisibilityScope, 'PLATFORM' | 'SELF'>
+  targetIds?: string[]
+  reason?: string
+}
+
+export type SiReviewShareRequestCommand = {
+  expectedVersion?: number
+  comment?: string
+}
+
+export type SiAdjustVisibilityCommand = {
+  expectedVersion?: number
+  visibilityScope: Exclude<SiVisibilityScope, 'PLATFORM'>
+  scopeTargets?: string[]
 }

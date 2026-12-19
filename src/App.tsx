@@ -28,6 +28,7 @@ import SiCatalogPage from './pages/SiCatalogPage'
 import AgentEditorPage from './pages/AgentEditorPage'
 import McpEditorPage from './pages/McpEditorPage'
 import SiResourceEditorPage from './pages/SiResourceEditorPage'
+import SiShareApprovalsPage from './pages/SiShareApprovalsPage'
 import I18nPage from './pages/I18nPage'
 import {
   AdminRegionsPage,
@@ -89,6 +90,7 @@ const businessChildren = [
   businessPage('si/mcps', 'tianshu.page.siMcps', 'tianshu.si', <SiCatalogPage key="MCP" fixedKind="MCP" />),
   businessPage('si/mcps/new', 'tianshu.page.siMcps', 'tianshu.si', <McpEditorPage key="MCP_NEW" />),
   businessPage('si/mcps/:id', 'tianshu.page.siMcps', 'tianshu.si', <McpEditorPage />),
+  businessPage('si/share-approvals', 'tianshu.page.siShareApprovals', 'tianshu.si', <SiShareApprovalsPage />),
   {path: 'si/catalog', element: <Navigate to="/si/agents" replace />},
   businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
