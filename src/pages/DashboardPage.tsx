@@ -11,7 +11,7 @@ import {
   ReloadOutlined,
   RightOutlined,
 } from '@ant-design/icons'
-import { useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DashboardLoading, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
@@ -23,7 +23,6 @@ import {
   Row,
   Segmented,
   Space,
-  Spin,
   Statistic,
   Table,
   Tag,
@@ -625,7 +624,17 @@ export default function DashboardPage() {
     || i18nQuery.isFetching
     || modelingQuery.isFetching
 
-  const isInitialLoading = bizsQuery.isLoading && agentsQuery.isLoading && promptsQuery.isLoading
+  const hasLoadedAny = Boolean(
+    bizsQuery.data || envsQuery.data || appsQuery.data
+      || agentsQuery.data || mcpsQuery.data
+      || promptsQuery.data || skillsQuery.data
+      || i18nQuery.data || modelingQuery.data,
+  )
+  const isInitialLoading = !hasLoadedAny && (
+    (canReadMetadata && (bizsQuery.isLoading || envsQuery.isLoading || appsQuery.isLoading))
+    || (canReadSi && (agentsQuery.isLoading || mcpsQuery.isLoading))
+    || (canReadAi && (promptsQuery.isLoading || skillsQuery.isLoading))
+  )
 
   const hasError = Boolean(
     bizsQuery.error || envsQuery.error || appsQuery.error || agentsQuery.error || mcpsQuery.error || promptsQuery.error || skillsQuery.error,
@@ -854,11 +863,13 @@ export default function DashboardPage() {
         />
       )}
 
-      {isInitialLoading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: 64 }}>
-          <Spin description={t('common.loading')} />
-        </div>
-      ) : (
+      <DashboardLoading
+        loading={isInitialLoading}
+        refreshing={isFetching && !isInitialLoading}
+        kpiCount={4}
+        chartColumns={[14, 10]}
+        tableColumns={[24]}
+      >
         <>
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             <Col xs={12} sm={12} md={6}>
@@ -1177,7 +1188,7 @@ export default function DashboardPage() {
             />
           </Card>
         </>
-      )}
+      </DashboardLoading>
     </div>
   )
 }
