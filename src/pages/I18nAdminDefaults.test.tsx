@@ -1,5 +1,4 @@
-import {authorizationFixture} from '../test/permissionFixture'
-import {cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
+import {cleanup, fireEvent, render, screen, waitFor, within} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {App as AntdApp} from 'antd'
 import {createMemoryRouter, RouterProvider} from 'react-router-dom'
@@ -9,16 +8,21 @@ import {fixtureT} from '../test/i18nFixture'
 import I18nPage from './I18nPage'
 
 const state = vi.hoisted(() => ({
-  canInitialize: true, refresh: vi.fn(), initialize: vi.fn(), page: vi.fn(),
+  superAdmin: true, initialize: vi.fn(), pageEntries: vi.fn(), listLocales: vi.fn(),
+  listPageCodes: vi.fn(), batchUpsertElement: vi.fn(), createLocale: vi.fn(),
 }))
-const adminScope = {bizCode: 'xingyuan', namespaceCode: 'default', env: 'local', appCode: 'tianshu'}
-vi.mock('../auth/AuthContext', () => ({useAuth: () => ({tenantId: '1001', sessionGeneration: 1, authorization: authorizationFixture()})}))
+vi.mock('../auth/AuthContext', () => ({useAuth: () => ({superAdmin: state.superAdmin})}))
 vi.mock('../api/adminI18n', () => ({initializeAdminI18n: state.initialize}))
-vi.mock('../api/i18n', async (original) => ({...await original<typeof import('../api/i18n')>(), pageI18nPages: state.page}))
-vi.mock('../components/scope/ScopeSelects', () => ({default: () => null}))
+vi.mock('../api/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../api/client')>(),
+  ddcApi: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('../api/i18nV2', () => ({i18nV2Api: {
+  pageEntries: state.pageEntries, listLocales: state.listLocales, listPageCodes: state.listPageCodes,
+  batchUpsertElement: state.batchUpsertElement, createLocale: state.createLocale,
+}}))
 vi.mock('../i18n/AdminI18nProvider', () => ({
   usePageMessages: (page: string) => ({t: fixtureT(page), locale: 'zh-CN'}),
-  useAdminI18n: () => ({bootstrap: {scope: adminScope, canInitialize: state.canInitialize}, refresh: state.refresh}),
 }))
 
 const show = () => {
@@ -29,33 +33,55 @@ const show = () => {
   return render(<QueryClientProvider client={client}><AntdApp><RouterProvider router={router} /></AntdApp></QueryClientProvider>)
 }
 
-describe('administration catalog initialization', () => {
+describe('administration catalog explicit writes and scope', () => {
   beforeEach(() => {
     beginDdcSession()
     setDdcExpectedTenantId('tenant-a')
-    state.canInitialize = true
-    state.page.mockReset().mockResolvedValue({records: [], page: {total: 0, pageNo: 1, pageSize: 20}})
-    state.initialize.mockReset().mockResolvedValue({created: 3, skipped: 12})
-    state.refresh.mockReset().mockResolvedValue(undefined)
+    state.superAdmin = true
+    state.listLocales.mockReset().mockResolvedValue([
+      {id: '1', localeCode: 'zh-CN', localeName: '简体中文', nativeName: '简体中文', isDefault: true, enabled: true, sortOrder: 10},
+      {id: '2', localeCode: 'en-US', localeName: 'English', nativeName: 'English', isDefault: false, enabled: true, sortOrder: 20},
+    ])
+    state.listPageCodes.mockReset().mockResolvedValue([])
+    state.pageEntries.mockReset().mockResolvedValue({records: [], page: {total: 0, pageNo: 1, pageSize: 50}})
+    state.batchUpsertElement.mockReset().mockResolvedValue({created: 2, updated: 0})
+    state.createLocale.mockReset()
+    state.initialize.mockReset()
   })
   afterEach(() => { cleanup(); setDdcExpectedTenantId(undefined) })
 
-  it('switches to the server-provided scope and initializes only after an explicit action', async () => {
+  it('uses the platform scope and writes translations only after an explicit validated save', async () => {
     show()
-    await waitFor(() => expect(state.page).toHaveBeenCalled())
+    await waitFor(() => expect(state.pageEntries).toHaveBeenCalledWith({
+      scope: 'PLATFORM', appCode: undefined, pageCode: undefined, elementKey: undefined,
+      localeCode: undefined, keyword: undefined, pageNo: 1, pageSize: 50,
+    }, expect.anything()))
     expect(state.initialize).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', {name: '查看管理台语言包'}))
-    await waitFor(() => expect(state.page).toHaveBeenLastCalledWith({...adminScope, pageNo: 1, pageSize: 20}, expect.anything()))
-    fireEvent.click(screen.getByRole('button', {name: '初始化默认文案'}))
-    expect(await screen.findByText('已创建 3 个语言包，跳过 12 个已有页面')).toBeInTheDocument()
-    expect(state.initialize).toHaveBeenCalledTimes(1)
-    expect(state.refresh).toHaveBeenCalledTimes(1)
+    expect(state.batchUpsertElement).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', {name: /新增元素文案/}))
+    const modal = await screen.findByRole('dialog')
+    expect(state.batchUpsertElement).not.toHaveBeenCalled()
+    fireEvent.change(within(modal).getByPlaceholderText('例如：portal.home、tianshu.dashboard、common'), {target: {value: 'tianshu.si'}})
+    fireEvent.change(within(modal).getByPlaceholderText('例如：header.title、action.create、table.col.status'), {target: {value: 'test.text'}})
+    fireEvent.change(within(modal).getByPlaceholderText('输入 zh-CN 展示文本'), {target: {value: '测试文案'}})
+    fireEvent.change(within(modal).getByPlaceholderText('输入 en-US 展示文本'), {target: {value: 'Test copy'}})
+    fireEvent.click(within(modal).getByRole('button', {name: /保\s*存/}))
+    await waitFor(() => expect(state.batchUpsertElement).toHaveBeenCalledWith({
+      appCode: 'common', pageCode: 'tianshu.si', elementKey: 'test.text', description: '',
+      translations: {'zh-CN': '测试文案', 'en-US': 'Test copy'},
+    }, 'PLATFORM'))
+    expect(state.batchUpsertElement).toHaveBeenCalledTimes(1)
+    expect(state.initialize).not.toHaveBeenCalled()
   })
 
-  it('keeps initialization disabled when permissions or the bound scope are unavailable', async () => {
-    state.canInitialize = false
+  it('prevents locale creation for non-super-admin users and never initializes legacy bundles', async () => {
+    state.superAdmin = false
     show()
-    expect(screen.getByRole('button', {name: '初始化默认文案'})).toBeDisabled()
+    await waitFor(() => expect(state.pageEntries).toHaveBeenCalled())
+    expect(screen.queryByRole('button', {name: '初始化默认文案'})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', {name: /语种管理/}))
+    expect(within(await screen.findByRole('dialog')).getByRole('button', {name: /新增语种/})).toBeDisabled()
+    expect(state.createLocale).not.toHaveBeenCalled()
     expect(state.initialize).not.toHaveBeenCalled()
   })
 })

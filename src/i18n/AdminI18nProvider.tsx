@@ -46,10 +46,11 @@ const bundleKey = (identity: string, pageCode: string | undefined, locale: strin
 export function AdminI18nProvider({children, pageCode}: {children: ReactNode; pageCode?: string}) {
   const {tenantId, sessionGeneration, authorized, authorization, permissionExpired, loading, refreshAuthorization} = useAuth()
   if (permissionExpired) {
-    const english = initialLocale().toLowerCase().startsWith('en')
-    return <Result status="warning" title={english ? 'Page permissions expired' : '页面权限已过期'}
+    const language = initialLocale().toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
+    const recovery = bundledCatalogs.common[language]
+    return <Result status="warning" title={recovery['auth.permissionsExpired']}
       extra={<Button type="primary" loading={loading} onClick={refreshAuthorization}>
-        {english ? 'Refresh permissions' : '刷新权限'}
+        {recovery['auth.refreshPermissions']}
       </Button>} />
   }
   const identity = JSON.stringify([tenantId, sessionGeneration, authorized, authorization?.binding])
@@ -276,6 +277,8 @@ function LanguageGate({children, common, bootstrapError, retryBootstrap, failure
 
 function PortalLocaleSync() {
   const {authorized, locale, bootstrap, changeLocale} = useAdminI18n()
+  const {authorization} = useAuth()
+  const catalogDirectoryOptional = authorization?.snapshot.issuer === TIANQUAN_SESSION_ISSUER
   const host = getPortalLocaleHost()
   useEffect(() => {
     const onLocaleEvent = (ev: Event) => {
@@ -299,10 +302,10 @@ function PortalLocaleSync() {
     }
   }, [changeLocale])
   useEffect(() => {
-    if (!host || !authorized) return
+    if (!host || !authorized || (!bootstrap && !catalogDirectoryOptional)) return
     const locales = bootstrap?.locales ?? ['zh-CN', 'en-US']
     return host.connect({locale, locales, changeLocale})
-  }, [host, authorized, locale, bootstrap, changeLocale])
+  }, [host, authorized, locale, bootstrap, changeLocale, catalogDirectoryOptional])
   return null
 }
 

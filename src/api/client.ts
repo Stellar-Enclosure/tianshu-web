@@ -146,7 +146,7 @@ const requestEnvelope = async (
     if (isTianquanSession()) {
       const token = readTianquanAccessToken()
       if (!token) {
-        throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', '请先登录星垣工作台')
+        throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', 'TIANSHU_AUTHORIZATION_REQUIRED')
       }
       headers.set('Authorization', `Bearer ${token}`)
       headers.set('Accept', 'application/json')
@@ -229,7 +229,7 @@ export async function ddcDownload(path: '/api/v1/tianshu/namespaces/export', bod
     const tenant = requireDdcExpectedTenantId()
     if (isTianquanSession()) {
       const token = readTianquanAccessToken()
-      if (!token) throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', '请先登录星垣工作台')
+      if (!token) throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', 'TIANSHU_AUTHORIZATION_REQUIRED')
       const response = await fetchResponse(`${tianquanApiBaseUrl()}${path}`, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         signal: AbortSignal.timeout(30_000),

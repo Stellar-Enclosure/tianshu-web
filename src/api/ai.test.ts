@@ -287,7 +287,7 @@ describe('Tianshu AI REST client', () => {
     expect(calls[1][0]).toBe('https://tianshu.example.invalid/api/v1/tianshu/ai/resources/810001/optimization-runs?state=FAILED&pageNo=2&pageSize=10')
     expect(calls[2][0]).toBe('https://tianshu.example.invalid/api/v1/tianshu/ai/resources/810001/optimization-runs/88')
     expect(calls[3][0]).toBe('https://tianshu.example.invalid/api/v1/tianshu/ai/resources/810001/usage-feedback?versionNo=3&outcome=FAILURE'
-      + '&scoreSource=JUDGE&maxScore=60&pageNo=1&pageSize=20')
+      + '&scoreSource=JUDGE&maxScore=60&pageNo=1&pageSize=50')
     expect(() => triggerAiOptimizationRun('810001', 'short', {note: ''})).toThrow('requestId')
   })
 })

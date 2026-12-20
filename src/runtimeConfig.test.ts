@@ -33,7 +33,7 @@ describe('deployment OAuth configuration', () => {
 
   it('loads the runtime script before the application module', () => {
     const html = readFileSync('index.html', 'utf8')
-    const runtime = html.indexOf('<script src="/config.js"></script>')
+    const runtime = html.indexOf('<script src="%BASE_URL%config.js" vite-ignore></script>')
     expect(runtime).toBeGreaterThan(-1)
     expect(runtime).toBeLessThan(html.indexOf('<script type="module"'))
   })

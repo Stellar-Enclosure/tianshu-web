@@ -130,7 +130,7 @@ export function createTianshuAuth(text: string | undefined, base: string,
         return true
       } catch (error) {
         if (error instanceof PublicOAuthError && error.code === 'AUTHORITY_UNAVAILABLE') {
-          throw new ApiError('授权服务暂不可用，请稍后重试', 503, 'AUTHORITY_UNAVAILABLE', {retryable: true})
+          throw new ApiError('AUTHORITY_UNAVAILABLE', 503, 'AUTHORITY_UNAVAILABLE', {retryable: true})
         }
         return false
       }

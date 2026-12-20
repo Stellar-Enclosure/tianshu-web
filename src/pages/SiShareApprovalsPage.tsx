@@ -1,3 +1,4 @@
+import { ArrowRightOutlined } from '@ant-design/icons'
 import { PermissionButton } from '../permissions/access'
 import {
   DEFAULT_WORKSPACE_PAGE_SIZE,
@@ -275,7 +276,7 @@ export default function SiShareApprovalsPage() {
           <Tag color={scopeTagColor(row.currentScope)}>
             {formatScopeLabel(row.currentScope)}
           </Tag>
-          <span>→</span>
+          <ArrowRightOutlined aria-hidden />
           <Tag color={scopeTagColor(row.targetScope)}>
             {formatScopeLabel(row.targetScope, row.targetIds)}
           </Tag>

@@ -475,7 +475,7 @@ export default function I18nPage() {
       dataIndex: 'isDefault',
       key: 'isDefault',
       width: 90,
-      render: (val: boolean) => (val ? <Tag color="gold">{t('v2.locale.defaultTag')}</Tag> : <Typography.Text type="secondary">-</Typography.Text>),
+      render: (val: boolean) => (val ? <Tag color="gold">{t('v2.locale.defaultTag')}</Tag> : <Typography.Text type="secondary">{t('common.no')}</Typography.Text>),
     },
     {
       title: t('common.status'),

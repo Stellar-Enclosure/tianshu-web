@@ -25,13 +25,13 @@ describe('Tianshu page translation REST client', () => {
   })
 
   it('sends the complete scope and tenant when paging, preserving page metadata', async () => {
-    const page = { pageNo: 2, pageSize: 20, total: 21, pages: 2, hasNext: false, hasPrevious: true }
+    const page = { pageNo: 2, pageSize: 50, total: 51, pages: 2, hasNext: false, hasPrevious: true }
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ success: true, records: [{ id: '71' }], page })))
     expect(await pageI18nPages({ ...scope, pageNo: 2 })).toMatchObject({ records: [{ id: '71' }], page })
     const [url, init] = vi.mocked(fetch).mock.calls[0]
     const request = new URL(String(url), 'https://test.local')
     expect(request.pathname).toBe('/api/v1/tianshu/i18n/pages')
-    expect(Object.fromEntries(request.searchParams)).toEqual({ ...scope, pageNo: '2', pageSize: '20' })
+    expect(Object.fromEntries(request.searchParams)).toEqual({ ...scope, pageNo: '2', pageSize: '50' })
     expect((init?.headers as Headers).get('X-Egon-Tianshu-Tenant')).toBe('tenant-1')
   })
 

@@ -1,5 +1,6 @@
 import {authorizationFixture} from '../test/permissionFixture'
 import type {TianshuAuthorization} from '../auth/AuthContext'
+import {TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {StrictMode, useEffect, useState} from 'react'
@@ -16,11 +17,13 @@ import {
 const auth = vi.hoisted(() => ({tenantId: undefined as string | undefined, sessionGeneration: 0, authorized: false, authorization: undefined as TianshuAuthorization | undefined}))
 const api = vi.hoisted(() => ({
   getAdminI18nBootstrap: vi.fn(), getAdminI18nBundle: vi.fn(), getPublicI18nBundle: vi.fn(),
+  queryRuntimePages: vi.fn(),
 }))
 
 vi.unmock('../i18n/AdminI18nProvider')
 vi.mock('../auth/AuthContext', () => ({useAuth: () => auth}))
 vi.mock('../api/adminI18n', () => api)
+vi.mock('../api/i18nV2', () => ({i18nV2Api: {queryRuntimePages: api.queryRuntimePages}}))
 
 const adminScope = {bizCode: 'xingyuan', namespaceCode: 'default', env: 'local', appCode: 'tianshu'}
 const bootstrap = (): AdminI18nBootstrap => ({
@@ -135,6 +138,7 @@ describe('AdminI18nProvider with the real page SDK', () => {
     api.getAdminI18nBundle.mockReset().mockImplementation(async (pageCode: string, locale: string) =>
       bundle(pageCode, locale, getDdcRequestContext().tenantId))
     api.getPublicI18nBundle.mockReset().mockImplementation(async (locale: string) => bundle('tianshu.auth', locale))
+    api.queryRuntimePages.mockReset().mockResolvedValue({elements: {title: 'Platform runtime catalog'}})
   })
 
   afterEach(() => {
@@ -192,6 +196,18 @@ describe('AdminI18nProvider with the real page SDK', () => {
     expect(screen.getByLabelText('Draft')).toHaveValue('Unsaved configuration')
     expect(connections.at(-1)?.locale).toBe('en-US')
     expect(localStorage.getItem('tianshu.admin.locale')).toBe('en-US')
+  })
+
+  it('connects a Tianquan runtime session without requiring the legacy catalog directory', async () => {
+    const initial = auth.authorization!
+    auth.authorization = {...initial, snapshot: {...initial.snapshot, issuer: TIANQUAN_SESSION_ISSUER}}
+    const {host, connections} = installLocaleHost('en-US')
+    renderProvider()
+    expect(await screen.findByTestId('page-title')).toHaveTextContent('Platform runtime catalog')
+    await waitFor(() => expect(host.connect).toHaveBeenCalledOnce())
+    expect(connections[0]).toEqual(expect.objectContaining({locale: 'en-US', locales: ['zh-CN', 'en-US']}))
+    expect(api.getAdminI18nBootstrap).not.toHaveBeenCalled()
+    expect(api.queryRuntimePages).toHaveBeenCalled()
   })
 
   it('continues translating and switching languages after an early authorization renewal', async () => {
