@@ -30,6 +30,41 @@ const parseOptionalJsonObject = (text: string): Record<string, unknown> | undefi
   return parsed as Record<string, unknown>
 }
 
+type SandboxMode = '' | 'DISABLED' | 'SCRIPT' | 'WORKSPACE'
+
+const objectFields = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+
+const readAgentEditorFields = (document: Record<string, unknown>) => {
+  const runtime = objectFields(document.runtime)
+  const sandbox = objectFields(document.sandbox)
+  const mode: SandboxMode = sandbox.mode === 'DISABLED' || sandbox.mode === 'SCRIPT' || sandbox.mode === 'WORKSPACE'
+    ? sandbox.mode
+    : ''
+  return {
+    modelKey: typeof document.modelKey === 'string' && document.modelKey ? document.modelKey : 'gpt-6-luna',
+    systemInstruction: typeof document.systemInstruction === 'string' ? document.systemInstruction : '',
+    maxSteps: typeof runtime.maxSteps === 'number' ? runtime.maxSteps : 8,
+    timeoutSeconds: typeof runtime.timeoutSeconds === 'number' ? runtime.timeoutSeconds : 60,
+    temperature: typeof runtime.temperature === 'number' ? runtime.temperature : 0.2,
+    maxTokens: typeof runtime.maxTokens === 'number' ? runtime.maxTokens : null,
+    capabilities: parseStringArray(document.capabilities),
+    promptKeys: parseStringArray(document.promptKeys),
+    skillKeys: parseStringArray(document.skillKeys),
+    mcpServerKeys: parseStringArray(document.mcpServerKeys),
+    subAgentKeys: parseStringArray(document.subAgentKeys),
+    inputSchemaJson: document.inputSchema ? JSON.stringify(document.inputSchema, null, 2) : '',
+    outputSchemaJson: document.outputSchema ? JSON.stringify(document.outputSchema, null, 2) : '',
+    sandboxMode: mode,
+    sandboxMaxToolCalls: typeof sandbox.maxToolCalls === 'number' ? sandbox.maxToolCalls : null,
+    sandboxTimeoutSeconds: typeof sandbox.timeoutSeconds === 'number' ? sandbox.timeoutSeconds : null,
+  }
+}
+
+const sameValue = (first: unknown, second: unknown) => JSON.stringify(first) === JSON.stringify(second)
+const validOptionalLimit = (value: number | null, maximum: number) =>
+  value === null || Number.isInteger(value) && value >= 1 && value <= maximum
+
 type Props = {
   resourceId?: string
   initialResource?: SiResourceItem
@@ -65,6 +100,10 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   const [subAgentKeys, setSubAgentKeys] = useState<string[]>([])
   const [inputSchemaJson, setInputSchemaJson] = useState('')
   const [outputSchemaJson, setOutputSchemaJson] = useState('')
+  const [sandboxMode, setSandboxMode] = useState<SandboxMode>('')
+  const [sandboxMaxToolCalls, setSandboxMaxToolCalls] = useState<number | null>(null)
+  const [sandboxTimeoutSeconds, setSandboxTimeoutSeconds] = useState<number | null>(null)
+  const [sourceDocument, setSourceDocument] = useState<Record<string, unknown>>()
   const [validationError, setValidationError] = useState<string | null>(null)
   const [secretLeakDetected, setSecretLeakDetected] = useState(false)
   const [conflictDetected, setConflictDetected] = useState(false)
@@ -139,23 +178,31 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
     setDisplayName(res.displayName)
     setDescription(res.description ?? '')
     try {
-      const parsed = JSON.parse(res.specJson ?? '{}') as Record<string, unknown>
-      setModelKey(typeof parsed.modelKey === 'string' && parsed.modelKey ? parsed.modelKey : 'gpt-6-luna')
-      setSystemInstruction(typeof parsed.systemInstruction === 'string' ? parsed.systemInstruction : '')
-      const runtime = (parsed.runtime && typeof parsed.runtime === 'object' ? parsed.runtime : {}) as Record<string, unknown>
-      setMaxSteps(typeof runtime.maxSteps === 'number' ? runtime.maxSteps : 8)
-      setTimeoutSeconds(typeof runtime.timeoutSeconds === 'number' ? runtime.timeoutSeconds : 60)
-      setTemperature(typeof runtime.temperature === 'number' ? runtime.temperature : 0.2)
-      setMaxTokens(typeof runtime.maxTokens === 'number' ? runtime.maxTokens : null)
-      setCapabilities(parseStringArray(parsed.capabilities))
-      setPromptKeys(parseStringArray(parsed.promptKeys))
-      setSkillKeys(parseStringArray(parsed.skillKeys))
-      setMcpServerKeys(parseStringArray(parsed.mcpServerKeys))
-      setSubAgentKeys(parseStringArray(parsed.subAgentKeys))
-      setInputSchemaJson(parsed.inputSchema ? JSON.stringify(parsed.inputSchema, null, 2) : '')
-      setOutputSchemaJson(parsed.outputSchema ? JSON.stringify(parsed.outputSchema, null, 2) : '')
+      const parsed = parseOptionalJsonObject(res.specJson ?? '{}') ?? {}
+      setSourceDocument(parsed)
+      const values = readAgentEditorFields(parsed)
+      setModelKey(values.modelKey)
+      setSystemInstruction(values.systemInstruction)
+      setMaxSteps(values.maxSteps)
+      setTimeoutSeconds(values.timeoutSeconds)
+      setTemperature(values.temperature)
+      setMaxTokens(values.maxTokens)
+      setCapabilities(values.capabilities)
+      setPromptKeys(values.promptKeys)
+      setSkillKeys(values.skillKeys)
+      setMcpServerKeys(values.mcpServerKeys)
+      setSubAgentKeys(values.subAgentKeys)
+      setInputSchemaJson(values.inputSchemaJson)
+      setOutputSchemaJson(values.outputSchemaJson)
+      setSandboxMode(values.sandboxMode)
+      setSandboxMaxToolCalls(values.sandboxMaxToolCalls)
+      setSandboxTimeoutSeconds(values.sandboxTimeoutSeconds)
+      setSavedMarker(JSON.stringify([
+        res.bizCode, res.namespaceCode || 'default', res.envCode, res.appCode,
+        res.resourceKey, res.displayName, res.description ?? '', values,
+      ]))
     } catch {
-      // Keep defaults on malformed legacy spec
+      setSourceDocument(undefined)
     }
   }
 
@@ -169,17 +216,16 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
     return () => { active = false }
   }, [activeResource])
 
-  const currentDraftSignature = JSON.stringify([
-    bizCode, envCode, appCode, resourceKey, displayName, description,
+  const currentFields = {
     modelKey, systemInstruction, maxSteps, timeoutSeconds, temperature, maxTokens,
     capabilities, promptKeys, skillKeys, mcpServerKeys, subAgentKeys,
-    inputSchemaJson, outputSchemaJson,
+    inputSchemaJson, outputSchemaJson, sandboxMode, sandboxMaxToolCalls, sandboxTimeoutSeconds,
+  }
+  const currentDraftSignature = JSON.stringify([
+    bizCode, namespaceCode, envCode, appCode, resourceKey, displayName, description, currentFields,
   ])
   const emptyNewSignature = JSON.stringify([
-    '', '', '', '', '', '',
-    'gpt-6-luna', '', 8, 60, 0.2, null,
-    [], [], [], [], [],
-    '', '',
+    '', 'default', '', '', '', '', '', readAgentEditorFields({}),
   ])
   const isDirty = savedMarker !== null
     ? currentDraftSignature !== savedMarker
@@ -188,26 +234,50 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
       : Boolean(activeResource && (displayName !== activeResource.displayName || description !== (activeResource.description ?? '')))
 
   const buildAgentSpecJson = (): string => {
-    const runtime: Record<string, unknown> = {
-      maxSteps,
-      timeoutSeconds,
-      temperature,
-      ...(maxTokens !== null && maxTokens > 0 ? { maxTokens } : {}),
+    const base = isNew ? {} : sourceDocument
+    if (!base) throw new Error('INVALID_AGENT_SPEC')
+    const original = readAgentEditorFields(base)
+    const spec: Record<string, unknown> = { ...base }
+
+    // Patch only fields the form edits, preserving the published definition and
+    // optional defaults even when the operator changes only asset metadata.
+    const patch = (target: Record<string, unknown>, key: string, before: unknown, after: unknown, ...serialized: [] | [unknown]) => {
+      if (isNew || !sameValue(before, after)) {
+        const value = serialized.length === 0 ? after : serialized[0]
+        if (value === undefined) delete target[key]
+        else target[key] = value
+      }
     }
-    const inputSchema = parseOptionalJsonObject(inputSchemaJson)
-    const outputSchema = parseOptionalJsonObject(outputSchemaJson)
-    const spec: Record<string, unknown> = {
-      modelKey: modelKey.trim(),
-      runtime,
-      ...(systemInstruction.trim() ? { systemInstruction: systemInstruction.trim() } : {}),
-      capabilities,
-      promptKeys,
-      skillKeys,
-      mcpServerKeys,
-      subAgentKeys,
-      ...(inputSchema ? { inputSchema } : {}),
-      ...(outputSchema ? { outputSchema } : {}),
+
+    patch(spec, 'modelKey', original.modelKey, modelKey, modelKey.trim())
+    patch(spec, 'systemInstruction', original.systemInstruction, systemInstruction, systemInstruction.trim() || undefined)
+    patch(spec, 'capabilities', original.capabilities, capabilities)
+    patch(spec, 'promptKeys', original.promptKeys, promptKeys)
+    patch(spec, 'skillKeys', original.skillKeys, skillKeys)
+    patch(spec, 'mcpServerKeys', original.mcpServerKeys, mcpServerKeys)
+    patch(spec, 'subAgentKeys', original.subAgentKeys, subAgentKeys)
+    patch(spec, 'inputSchema', original.inputSchemaJson, inputSchemaJson, parseOptionalJsonObject(inputSchemaJson))
+    patch(spec, 'outputSchema', original.outputSchemaJson, outputSchemaJson, parseOptionalJsonObject(outputSchemaJson))
+
+    const originalRuntime = objectFields(base.runtime)
+    const runtime = { ...originalRuntime }
+    patch(runtime, 'maxSteps', original.maxSteps, maxSteps)
+    patch(runtime, 'timeoutSeconds', original.timeoutSeconds, timeoutSeconds)
+    patch(runtime, 'temperature', original.temperature, temperature)
+    patch(runtime, 'maxTokens', original.maxTokens, maxTokens, maxTokens !== null && maxTokens > 0 ? maxTokens : undefined)
+    if (isNew || !sameValue(runtime, originalRuntime)) spec.runtime = runtime
+
+    const originalSandbox = objectFields(base.sandbox)
+    const sandbox = { ...originalSandbox }
+    patch(sandbox, 'mode', original.sandboxMode, sandboxMode, sandboxMode || undefined)
+    patch(sandbox, 'maxToolCalls', original.sandboxMaxToolCalls, sandboxMaxToolCalls, sandboxMaxToolCalls ?? undefined)
+    patch(sandbox, 'timeoutSeconds', original.sandboxTimeoutSeconds, sandboxTimeoutSeconds, sandboxTimeoutSeconds ?? undefined)
+    if (Object.keys(sandbox).length > 0) {
+      spec.sandbox = sandbox
+    } else if (isNew || Object.keys(originalSandbox).length > 0) {
+      delete spec.sandbox
     }
+
     return JSON.stringify(spec, null, 2)
   }
 
@@ -227,6 +297,15 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
       }
       if (!modelKey.trim()) {
         setValidationError(t('si.agent.modelRequired'))
+        throw new Error('AGENT_FORM_INVALID')
+      }
+
+      if (!isNew && !sourceDocument) {
+        setValidationError(t('si.agent.invalidSpecJson'))
+        throw new Error('AGENT_FORM_INVALID')
+      }
+      if (!validOptionalLimit(sandboxMaxToolCalls, 50) || !validOptionalLimit(sandboxTimeoutSeconds, 60)) {
+        setValidationError(t('si.agent.invalidSandboxLimits'))
         throw new Error('AGENT_FORM_INVALID')
       }
 
@@ -306,6 +385,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
         <PermissionButton
           resourceKey="tianshu.button.SiResourceEditorPage.publish"
           loading={publishMutation.isPending}
+          disabled={isDirty || saveMutation.isPending}
           onClick={() => publishMutation.mutate()}
         >
           {t('si.editor.publishBtn')}
@@ -477,6 +557,55 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
               onChange={(e) => setSystemInstruction(e.target.value)}
             />
           </Form.Item>
+        </Card>
+
+        <Card title={t('si.agent.sandboxSection')} size="small" style={{ marginBottom: 16 }}>
+          <Row gutter={16}>
+            <Col xs={24} md={8}>
+              <Form.Item label={t('si.agent.sandboxModeLabel')}>
+                <Select<SandboxMode>
+                  aria-label={t('si.agent.sandboxModeLabel')}
+                  value={sandboxMode}
+                  onChange={setSandboxMode}
+                  options={[
+                    { value: '', label: t('si.agent.sandboxDefault') },
+                    { value: 'DISABLED', label: t('si.agent.sandboxDisabled') },
+                    { value: 'SCRIPT', label: t('si.agent.sandboxScript') },
+                    { value: 'WORKSPACE', label: t('si.agent.sandboxWorkspace') },
+                  ]}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item label={t('si.agent.sandboxMaxToolCallsLabel')}>
+                <InputNumber
+                  aria-label={t('si.agent.sandboxMaxToolCallsLabel')}
+                  min={1}
+                  max={50}
+                  precision={0}
+                  value={sandboxMaxToolCalls}
+                  onChange={(value) => setSandboxMaxToolCalls(value)}
+                  placeholder={t('si.agent.sandboxDefault')}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item label={t('si.agent.sandboxTimeoutSecondsLabel')}>
+                <InputNumber
+                  aria-label={t('si.agent.sandboxTimeoutSecondsLabel')}
+                  min={1}
+                  max={60}
+                  precision={0}
+                  value={sandboxTimeoutSeconds}
+                  onChange={(value) => setSandboxTimeoutSeconds(value)}
+                  placeholder={t('si.agent.sandboxDefault')}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
         </Card>
 
         <Card title={t('si.agent.assetsSection')} size="small" style={{ marginBottom: 16 }}>
