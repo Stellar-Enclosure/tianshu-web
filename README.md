@@ -20,6 +20,11 @@ Routes are defined in [src/App.tsx](src/App.tsx); page implementations live unde
 
 The backend is [tianshu-service](https://github.com/Stellar-Enclosure/tianshu-service). Authentication uses the shared PUBLIC OAuth2 SDK with S256 PKCE. The deployed Tianshu audience authorizes the permission bootstrap, business REST and XLSX exports. The browser keeps credentials in memory and validates the permission view against the verified issuer, identity, tenant and catalog. Console admission requires `TIANSHU_READ`. Backend policies continue to enforce permission and data scope for each operation.
 
+The Agent editor includes an optional RAG policy with workflow, agentic and automatic orchestration,
+retrieval mode, budgets, reranking and query rewriting. Saving unrelated fields preserves omitted and partial
+policies. Enabling the policy starts from explicit defaults, and disabling it removes the policy. Publishing
+uses the saved draft revision so Tianji can consume the same immutable policy version.
+
 ## Page translations
 
 The resource catalog and translation editor require an explicit catalog scope ID and activation version, in addition to the business, application, namespace and environment. Resource metadata, permission combinations, field policies and producer/source versions are read-only. Message references open the translation editor with that exact target.

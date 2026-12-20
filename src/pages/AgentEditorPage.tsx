@@ -14,6 +14,7 @@ import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
 import SiReferencesPanel from './SiReferencesPanel'
 import SiServiceBindingPanel from './SiServiceBindingPanel'
+import AgentRagPolicyFields, {validRagPolicyBudgets, type AgentRagPolicy} from './AgentRagPolicyFields'
 
 const SECRET_LEAK_PATTERN = /(sk-[A-Za-z0-9_-]{8,}|Bearer\s+(?!vault:\/\/)[A-Za-z0-9._-]+|"(?:apiKey|secret|password|token)"\s*:\s*"(?!vault:\/\/)[^"]+")/i
 
@@ -55,6 +56,8 @@ const readAgentEditorFields = (document: Record<string, unknown>) => {
     subAgentKeys: parseStringArray(document.subAgentKeys),
     inputSchemaJson: document.inputSchema ? JSON.stringify(document.inputSchema, null, 2) : '',
     outputSchemaJson: document.outputSchema ? JSON.stringify(document.outputSchema, null, 2) : '',
+    ragPolicy: document.ragPolicy && typeof document.ragPolicy === 'object' && !Array.isArray(document.ragPolicy)
+      ? document.ragPolicy as AgentRagPolicy : undefined,
     sandboxMode: mode,
     sandboxMaxToolCalls: typeof sandbox.maxToolCalls === 'number' ? sandbox.maxToolCalls : null,
     sandboxTimeoutSeconds: typeof sandbox.timeoutSeconds === 'number' ? sandbox.timeoutSeconds : null,
@@ -100,6 +103,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   const [subAgentKeys, setSubAgentKeys] = useState<string[]>([])
   const [inputSchemaJson, setInputSchemaJson] = useState('')
   const [outputSchemaJson, setOutputSchemaJson] = useState('')
+  const [ragPolicy, setRagPolicy] = useState<AgentRagPolicy>()
   const [sandboxMode, setSandboxMode] = useState<SandboxMode>('')
   const [sandboxMaxToolCalls, setSandboxMaxToolCalls] = useState<number | null>(null)
   const [sandboxTimeoutSeconds, setSandboxTimeoutSeconds] = useState<number | null>(null)
@@ -194,6 +198,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
       setSubAgentKeys(values.subAgentKeys)
       setInputSchemaJson(values.inputSchemaJson)
       setOutputSchemaJson(values.outputSchemaJson)
+      setRagPolicy(values.ragPolicy)
       setSandboxMode(values.sandboxMode)
       setSandboxMaxToolCalls(values.sandboxMaxToolCalls)
       setSandboxTimeoutSeconds(values.sandboxTimeoutSeconds)
@@ -219,7 +224,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   const currentFields = {
     modelKey, systemInstruction, maxSteps, timeoutSeconds, temperature, maxTokens,
     capabilities, promptKeys, skillKeys, mcpServerKeys, subAgentKeys,
-    inputSchemaJson, outputSchemaJson, sandboxMode, sandboxMaxToolCalls, sandboxTimeoutSeconds,
+    inputSchemaJson, outputSchemaJson, ragPolicy, sandboxMode, sandboxMaxToolCalls, sandboxTimeoutSeconds,
   }
   const currentDraftSignature = JSON.stringify([
     bizCode, namespaceCode, envCode, appCode, resourceKey, displayName, description, currentFields,
@@ -256,6 +261,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
     patch(spec, 'skillKeys', original.skillKeys, skillKeys)
     patch(spec, 'mcpServerKeys', original.mcpServerKeys, mcpServerKeys)
     patch(spec, 'subAgentKeys', original.subAgentKeys, subAgentKeys)
+    patch(spec, 'ragPolicy', original.ragPolicy, ragPolicy)
     patch(spec, 'inputSchema', original.inputSchemaJson, inputSchemaJson, parseOptionalJsonObject(inputSchemaJson))
     patch(spec, 'outputSchema', original.outputSchemaJson, outputSchemaJson, parseOptionalJsonObject(outputSchemaJson))
 
@@ -306,6 +312,11 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
       }
       if (!validOptionalLimit(sandboxMaxToolCalls, 50) || !validOptionalLimit(sandboxTimeoutSeconds, 60)) {
         setValidationError(t('si.agent.invalidSandboxLimits'))
+        throw new Error('AGENT_FORM_INVALID')
+      }
+
+      if (!validRagPolicyBudgets(ragPolicy)) {
+        setValidationError(t('si.agent.invalidRagLimits'))
         throw new Error('AGENT_FORM_INVALID')
       }
 
@@ -557,6 +568,10 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
               onChange={(e) => setSystemInstruction(e.target.value)}
             />
           </Form.Item>
+        </Card>
+
+        <Card title={t('si.agent.ragSection')} size="small" style={{marginBottom: 16}}>
+          <AgentRagPolicyFields value={ragPolicy} onChange={setRagPolicy} />
         </Card>
 
         <Card title={t('si.agent.sandboxSection')} size="small" style={{ marginBottom: 16 }}>

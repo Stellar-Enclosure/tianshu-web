@@ -131,6 +131,41 @@ describe('Agent sandbox policy editor', () => {
     await waitFor(() => expect(siApi.publishSiDraft).toHaveBeenCalledWith('910001', expect.objectContaining({ expectedVersion: 3 })))
   })
 
+  it('saves a versioned RAG policy and publishes exactly the saved revision', async () => {
+    const getDraft = trackDraft(resource(original))
+    renderEditor()
+    await screen.findByDisplayValue('Original description')
+    fireEvent.click(screen.getByRole('switch', {name: '配置 RAG 策略'}))
+    fireEvent.mouseDown(screen.getByLabelText('RAG 编排模式'))
+    fireEvent.click(await screen.findByText('智能体检索', {selector: '.ant-select-item-option-content'}))
+    fireEvent.change(screen.getByLabelText('最大检索轮数'), {target: {value: '4'}})
+    fireEvent.click(screen.getByTestId('si-save-draft-btn'))
+    await waitFor(() => expect(siApi.replaceSiDraft).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(getDraft().specJson!).ragPolicy).toEqual({
+      orchestrationMode: 'AGENTIC', searchMode: 'HYBRID', maxRounds: 4, maxToolCalls: 8,
+      maxModelCalls: 10, topK: 8, maxEvidenceTokens: 16000, timeoutSeconds: 60,
+      rerankEnabled: false, queryRewriteEnabled: true,
+    })
+    fireEvent.click(screen.getByRole('button', {name: '发布新版本'}))
+    await waitFor(() => expect(siApi.publishSiDraft).toHaveBeenCalledWith('910001', expect.objectContaining({expectedVersion: 3})))
+  })
+
+  it('preserves partial RAG policies on unrelated edits and removes them only on explicit disable', async () => {
+    const getDraft = trackDraft(resource({...original, ragPolicy: {searchMode: 'KEYWORD', maxRounds: 2}}))
+    const editor = renderEditor()
+    fireEvent.change(await screen.findByDisplayValue('Original description'), {target: {value: 'Changed'}})
+    fireEvent.click(screen.getByTestId('si-save-draft-btn'))
+    await waitFor(() => expect(siApi.replaceSiDraft).toHaveBeenCalledTimes(1))
+    expect(JSON.parse(getDraft().specJson!).ragPolicy).toEqual({searchMode: 'KEYWORD', maxRounds: 2})
+    editor.unmount()
+    renderEditor()
+    await screen.findByDisplayValue('Changed')
+    fireEvent.click(screen.getByRole('switch', {name: '配置 RAG 策略'}))
+    fireEvent.click(screen.getByTestId('si-save-draft-btn'))
+    await waitFor(() => expect(siApi.replaceSiDraft).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(getDraft().specJson!)).not.toHaveProperty('ragPolicy')
+  })
+
   it.each([['禁用', 'DISABLED'], ['仅脚本', 'SCRIPT']])('writes only the selected mode (%s)', async (label, mode) => {
     const getDraft = trackDraft(resource(original))
     renderEditor()

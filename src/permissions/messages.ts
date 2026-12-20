@@ -217,7 +217,178 @@ export const metadataMessages = defineMessages([
       "en-US": "Resource catalog"
     }
   },
-  {"pageCode": "tianshu.i18n", "key": "source.retryPublication", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "重试同一次发布", "en-US": "Retry the same publication"}}
+  {"pageCode": "tianshu.i18n", "key": "source.retryPublication", "defaultLocale": "zh-CN", "defaults": {"zh-CN": "重试同一次发布", "en-US": "Retry the same publication"}},
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragSection",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "RAG 策略",
+      "en-US": "RAG policy"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragEnabled",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "配置 RAG 策略",
+      "en-US": "Configure RAG policy"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragMode",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "RAG 编排模式",
+      "en-US": "RAG orchestration"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragWorkflow",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "固定流程",
+      "en-US": "Workflow"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragAgentic",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "智能体检索",
+      "en-US": "Agentic retrieval"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragAuto",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "自动选择",
+      "en-US": "Automatic"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragSearchMode",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "召回模式",
+      "en-US": "Retrieval mode"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragHybrid",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "混合检索",
+      "en-US": "Hybrid retrieval"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragVector",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "向量检索",
+      "en-US": "Vector retrieval"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragKeyword",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "全文检索",
+      "en-US": "Full-text retrieval"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragMaxRounds",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "最大检索轮数",
+      "en-US": "Maximum retrieval rounds"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragMaxToolCalls",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "最大检索工具调用次数",
+      "en-US": "Maximum retrieval tool calls"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragMaxModelCalls",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "最大模型调用次数",
+      "en-US": "Maximum model calls"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragTopK",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "每次召回条数",
+      "en-US": "Results per retrieval"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragMaxEvidenceTokens",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "证据 Token 上限",
+      "en-US": "Evidence token limit"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragTimeout",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "RAG 执行超时（秒）",
+      "en-US": "RAG timeout (seconds)"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragRerank",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "启用精排",
+      "en-US": "Enable reranking"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.ragQueryRewrite",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "启用查询改写",
+      "en-US": "Enable query rewriting"
+    }
+  },
+  {
+    "pageCode": "tianshu.si",
+    "key": "si.agent.invalidRagLimits",
+    "defaultLocale": "zh-CN",
+    "defaults": {
+      "zh-CN": "RAG 额度必须为允许范围内的整数",
+      "en-US": "RAG budgets must be integers within the allowed range"
+    }
+  }
 ] as const)
 
 export const cloudDeliveryMessages = defineMessages([
