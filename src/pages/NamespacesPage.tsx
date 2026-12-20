@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -368,28 +368,41 @@ export default function NamespacesPage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <span style={{ width: 220, display: 'inline-block' }}>
-              <BizSelect
-                value={draft.bizCode}
-                onChange={(bizCode) => setDraft({ ...draft, bizCode })}
-              />
-            </span>
-            <Input
-              placeholder={t('filters.keyword')}
-              value={draft.keyword}
-              onChange={(event) => setDraft({
-                ...draft,
-                keyword: event.target.value,
-              })}
-              onPressEnter={applyFilter}
-              style={{ width: 220 }}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraft({ ...draft, bizCode })}
+                />
+              ),
+            },
+            {
+              key: 'keyword',
+              label: t('common.keyword'),
+              control: (
+                <Input
+                  aria-label={t('common.keyword')}
+                  placeholder={t('filters.keyword')}
+                  value={draft.keyword}
+                  onChange={(event) => setDraft({
+                    ...draft,
+                    keyword: event.target.value,
+                  })}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
             <Space wrap>
@@ -439,7 +452,7 @@ export default function NamespacesPage() {
           pageSize: query.data?.page.pageSize ?? pageState.page.pageSize,
           total: query.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={query.data ? t('common.total', { total: query.data.page.total }) : undefined}

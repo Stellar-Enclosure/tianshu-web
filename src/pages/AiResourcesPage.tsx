@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
@@ -30,6 +30,9 @@ import type {
   DdcAiResourceSummary,
 } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
+import AppSelect from '../components/scope/AppSelect'
+import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
 import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
@@ -38,7 +41,7 @@ import { formatTime } from '../lib/query'
 type Props = { kind: DdcAiKind }
 
 const emptyScope: ScopeValue = { bizCode: '', namespaceCode: '', env: '', appCode: '' }
-const PAGE_SIZE = 20
+const PAGE_SIZE = DEFAULT_WORKSPACE_PAGE_SIZE
 
 const scopeFromSearch = (params: URLSearchParams): ScopeValue => ({
   bizCode: params.get('bizCode') ?? '',
@@ -90,6 +93,7 @@ function AiResourcesPageInner({ kind }: Props) {
   const [promptText, setPromptText] = useState('')
   const [skillFileText, setSkillFileText] = useState('')
 
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE)
   const submittedScope = useMemo(() => scopeFromSearch(searchParams), [searchParams])
   const pageNo = pageNumberFromSearch(searchParams)
   const params: DdcAiResourcePageParams = {
@@ -100,7 +104,7 @@ function AiResourcesPageInner({ kind }: Props) {
     kind,
     resourceKeyPrefix: searchParams.get('resourceKeyPrefix') || undefined,
     pageNo,
-    pageSize: PAGE_SIZE,
+    pageSize,
   }
   const resourcesQuery = useQuery({
     queryKey: ddcAiQueryKeys.resources(params),
@@ -281,33 +285,68 @@ function AiResourcesPageInner({ kind }: Props) {
       <WorkspaceList
         ariaLabel={kind === 'PROMPT' ? t('resources.promptTitle') : t('resources.skillTitle')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <ScopeSelects includeNamespace={false} value={draftScope} onChange={setDraftScope} />
-            <Input
-              aria-label={t('resources.keyPrefix')}
-              placeholder={t('resources.keyPrefix')}
-              maxLength={128}
-              style={{ width: 200 }}
-              value={resourceKeyPrefix}
-              onChange={(event) => setResourceKeyPrefix(event.target.value)}
-              onPressEnter={() => updateUrl(draftScope, resourceKeyPrefix)}
-            />
-            <Button
-              type="primary"
-              onClick={() => updateUrl(draftScope, resourceKeyPrefix)}
-            >
-              {t('common.search')}
-            </Button>
-            <Button onClick={() => {
-              setDraftScope({ ...emptyScope })
-              setResourceKeyPrefix('')
-              updateUrl(emptyScope, '')
-            }}>
-              {t('common.reset')}
-            </Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draftScope.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraftScope({ ...draftScope, bizCode, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('scope.envLabel'),
+              control: (
+                <EnvSelect
+                  value={draftScope.env}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.envLabel')}
+                  onChange={(env) => setDraftScope({ ...draftScope, env })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('scope.appLabel'),
+              control: (
+                <AppSelect
+                  value={draftScope.appCode}
+                  bizCode={draftScope.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.appLabel')}
+                  onChange={(appCode) => setDraftScope({ ...draftScope, appCode })}
+                />
+              ),
+            },
+            {
+              key: 'resourceKeyPrefix',
+              label: t('resources.keyPrefix'),
+              control: (
+                <Input
+                  aria-label={t('resources.keyPrefix')}
+                  placeholder={t('common.inputPlaceholder')}
+                  maxLength={128}
+                  value={resourceKeyPrefix}
+                  onChange={(event) => setResourceKeyPrefix(event.target.value)}
+                />
+              ),
+            },
+          ],
+          onSearch: () => updateUrl(draftScope, resourceKeyPrefix),
+          onReset: () => {
+            setDraftScope({ ...emptyScope })
+            setResourceKeyPrefix('')
+            updateUrl(emptyScope, '')
+          },
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={!denied ? (
           <PermissionButton resourceKey="tianshu.button.AiResourcesPage.ai_write" type="primary" onClick={openCreate}>
             {t('resources.createKind', { kind: t(`resources.kind.${kind}`) })}
@@ -344,10 +383,18 @@ function AiResourcesPageInner({ kind }: Props) {
         pagination={!denied && !queryFailure ? {
           mode: 'page',
           current: pageNo,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total: resourcesQuery.data?.page.total ?? 0,
-          showSizeChanger: false,
-          onChange: (nextPage) => updateUrl(submittedScope, params.resourceKeyPrefix ?? '', nextPage),
+          showSizeChanger: true,
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
+          onChange: (nextPage, nextSize) => {
+            if (nextSize !== pageSize) {
+              setPageSize(nextSize)
+              updateUrl(submittedScope, params.resourceKeyPrefix ?? '', 1)
+              return
+            }
+            updateUrl(submittedScope, params.resourceKeyPrefix ?? '', nextPage)
+          },
         } : undefined}
         footer={!denied && !queryFailure && resourcesQuery.data ? t('common.total', { total: resourcesQuery.data.page.total }) : undefined}
       />

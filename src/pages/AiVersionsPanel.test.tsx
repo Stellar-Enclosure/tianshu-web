@@ -112,7 +112,7 @@ const page = <T,>(records: T[]): PageResultRecord<T> => ({
   page: {
     total: records.length,
     pageNo: 1,
-    pageSize: 20,
+    pageSize: 50,
     pages: records.length ? 1 : 0,
     hasNext: false,
     hasPrevious: false,
@@ -158,11 +158,11 @@ const renderPanel = (
   const queryClient = createDdcQueryClient()
   if (seedQueries) {
     queryClient.setQueryData(
-      aiApi.ddcAiQueryKeys.versions('810001', { pageNo: 1, pageSize: 20 }),
+      aiApi.ddcAiQueryKeys.versions('810001', { pageNo: 1, pageSize: 50 }),
       page([version('2', '9002'), version('1', '9001')]),
     )
     queryClient.setQueryData(
-      aiApi.ddcAiQueryKeys.publications('810001', { requestId: undefined, pageNo: 1, pageSize: 20 }),
+      aiApi.ddcAiQueryKeys.publications('810001', { requestId: undefined, pageNo: 1, pageSize: 50 }),
       page([publication]),
     )
   }

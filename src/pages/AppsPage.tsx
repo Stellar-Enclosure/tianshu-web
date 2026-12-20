@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-query'
 import {
   App,
-  Button,
   Form,
   Input,
   Modal,
@@ -26,7 +25,7 @@ import { AdminPageState as PageState } from '../components/page/AdminPageState'
 import type { DdcApp } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
 import BizSelect from '../components/scope/BizSelect'
-import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
+import { type ScopeValue } from '../components/scope/ScopeSelects'
 import { scopeOptionQueryKey } from '../components/scope/useScopeOptions'
 import { usePageState } from '../hooks/usePageState'
 import { buildQuery, formatTime } from '../lib/query'
@@ -256,29 +255,41 @@ export default function AppsPage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <ScopeSelects
-              value={draft}
-              includeNamespace={false}
-              includeEnv={false}
-              includeApp={false}
-              onChange={(scope) => setDraft({ ...draft, ...scope })}
-            />
-            <Input
-              placeholder={t('filters.keyword')}
-              value={draft.keyword}
-              onChange={(event) => setDraft({
-                ...draft,
-                keyword: event.target.value,
-              })}
-              onPressEnter={applyFilter}
-              style={{ width: 220 }}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraft({ ...draft, bizCode, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'keyword',
+              label: t('common.keyword'),
+              control: (
+                <Input
+                  aria-label={t('common.keyword')}
+                  placeholder={t('filters.keyword')}
+                  value={draft.keyword}
+                  onChange={(event) => setDraft({
+                    ...draft,
+                    keyword: event.target.value,
+                  })}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <PermissionButton resourceKey="tianshu.button.AppsPage.write" type="primary" onClick={openCreate}>
             {t('actions.create')}
@@ -307,7 +318,7 @@ export default function AppsPage() {
           pageSize: query.data?.page.pageSize ?? pageState.page.pageSize,
           total: query.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={query.data ? t('common.total', { total: query.data.page.total }) : undefined}

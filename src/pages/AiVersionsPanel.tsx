@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceSearchField } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -44,8 +45,8 @@ type PendingPublicationRequest =
   | Readonly<{ operation: 'PUBLISH'; requestId: string; command: Readonly<DdcAiPublishCommand> }>
   | Readonly<{ operation: 'ROLLBACK'; requestId: string; command: Readonly<DdcAiRollbackCommand> }>
 
-const VERSION_PAGE_SIZE = 20
-const PUBLICATION_PAGE_SIZE = 20
+const VERSION_PAGE_SIZE = DEFAULT_WORKSPACE_PAGE_SIZE
+const PUBLICATION_PAGE_SIZE = DEFAULT_WORKSPACE_PAGE_SIZE
 
 const isUnknownCommit = (error: unknown): boolean =>
   error instanceof DdcApiError && (error.status === 0 || error.status === 503)
@@ -102,7 +103,9 @@ export default function AiVersionsPanel({
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [versionPageNo, setVersionPageNo] = useState(1)
+  const [versionPageSize, setVersionPageSize] = useState<number>(VERSION_PAGE_SIZE)
   const [publicationPageNo, setPublicationPageNo] = useState(1)
+  const [publicationPageSize, setPublicationPageSize] = useState<number>(PUBLICATION_PAGE_SIZE)
   const [changeNote, setChangeNote] = useState('')
   const [requestIdInput, setRequestIdInput] = useState('')
   const [appliedRequestId, setAppliedRequestId] = useState<string>()
@@ -113,12 +116,12 @@ export default function AiVersionsPanel({
   const [lastReceipt, setLastReceipt] = useState<DdcAiPublicationResult | null>(null)
   const [promotionSource, setPromotionSource] = useState<DdcAiVersionSummary | null>(null)
 
-  const versionParams = useMemo(() => ({ pageNo: versionPageNo, pageSize: VERSION_PAGE_SIZE }), [versionPageNo])
+  const versionParams = useMemo(() => ({ pageNo: versionPageNo, pageSize: versionPageSize }), [versionPageNo, versionPageSize])
   const publicationParams = useMemo(() => ({
     requestId: appliedRequestId,
     pageNo: publicationPageNo,
-    pageSize: PUBLICATION_PAGE_SIZE,
-  }), [appliedRequestId, publicationPageNo])
+    pageSize: publicationPageSize,
+  }), [appliedRequestId, publicationPageNo, publicationPageSize])
   const selectedVersionNo = searchParams.get('versionNo')
 
   const versionsQuery = useQuery({
@@ -400,11 +403,15 @@ export default function AiVersionsPanel({
           locale={{ emptyText: versionsQuery.isError ? t('versions.listFailed') : t('versions.noVersions') }}
           pagination={{
             current: versionPageNo,
-            pageSize: VERSION_PAGE_SIZE,
+            pageSize: versionPageSize,
             total: versionsQuery.data?.page.total ?? 0,
-            showSizeChanger: false,
+            showSizeChanger: true,
+            pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
             showTotal: (total) => t('versions.totalVersions', { total }),
-            onChange: setVersionPageNo,
+            onChange: (nextPage, nextSize) => {
+              setVersionPageNo(nextSize === versionPageSize ? nextPage : 1)
+              setVersionPageSize(nextSize)
+            },
           }}
         />
       </Card>
@@ -466,13 +473,15 @@ export default function AiVersionsPanel({
 
       <Card title={t('versions.audit')}>
         <Space wrap>
-          <Input
-            aria-label={t('versions.auditRequestId')}
-            placeholder={t('versions.auditPlaceholder')}
-            maxLength={64}
-            value={requestIdInput}
-            onChange={(event) => setRequestIdInput(event.target.value)}
-          />
+          <WorkspaceSearchField label={t('versions.auditRequestId')} className="tianshu-inline-search-field">
+            <Input
+              aria-label={t('versions.auditRequestId')}
+              placeholder={t('versions.auditPlaceholder')}
+              maxLength={64}
+              value={requestIdInput}
+              onChange={(event) => setRequestIdInput(event.target.value)}
+            />
+          </WorkspaceSearchField>
           <Button onClick={() => {
             setAppliedRequestId(requestIdInput.trim() || undefined)
             setPublicationPageNo(1)
@@ -491,11 +500,15 @@ export default function AiVersionsPanel({
           locale={{ emptyText: publicationsQuery.isError ? t('versions.auditFailed') : t('versions.noPublications') }}
           pagination={{
             current: publicationPageNo,
-            pageSize: PUBLICATION_PAGE_SIZE,
+            pageSize: publicationPageSize,
             total: publicationsQuery.data?.page.total ?? 0,
-            showSizeChanger: false,
+            showSizeChanger: true,
+            pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
             showTotal: (total) => t('versions.totalPublications', { total }),
-            onChange: setPublicationPageNo,
+            onChange: (nextPage, nextSize) => {
+              setPublicationPageNo(nextSize === publicationPageSize ? nextPage : 1)
+              setPublicationPageSize(nextSize)
+            },
           }}
         />
       </Card>

@@ -13,9 +13,9 @@ const pageRecord = <T,>(records: T[], total = records.length) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -44,20 +44,25 @@ describe('BizsPage', () => {
   })
 
   it('uses server pagination and requests the selected page', async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(pageRecord([biz()], 21)))
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(pageRecord([biz()], 61)))
 
     renderWithQueryClient(<BizsPage />)
 
     expect(await screen.findByText('支付业务域')).toBeInTheDocument()
-    expect(screen.getByText('共 21 条')).toBeInTheDocument()
+    expect(screen.getByText('共 61 条')).toBeInTheDocument()
+    expect(screen.getByText('关键词')).toBeInTheDocument()
+    expect(document.querySelector('[data-region="query"] .se-tl-search-colon')).toHaveTextContent('：')
+    expect(screen.getByText('50 条/页')).toBeInTheDocument()
+    expect(screen.queryByText('10 条/页')).not.toBeInTheDocument()
+    expect(screen.queryByText('20 条/页')).not.toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/tianshu/bizs/page?pageNo=1&pageSize=10'),
+      expect.stringContaining('/api/v1/tianshu/bizs/page?pageNo=1&pageSize=50'),
       expect.anything(),
     )
 
     fireEvent.click(screen.getByTitle('2'))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/tianshu/bizs/page?pageNo=2&pageSize=10'),
+      expect.stringContaining('/api/v1/tianshu/bizs/page?pageNo=2&pageSize=50'),
       expect.anything(),
     ))
   })

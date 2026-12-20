@@ -47,7 +47,7 @@ const page = (records: DdcAiUsageFeedbackResult[]): PageResultRecord<DdcAiUsageF
   status: 'SUCCESS',
   message: 'success',
   records,
-  page: { total: records.length, pageNo: 1, pageSize: 20, pages: 1, hasNext: false, hasPrevious: false },
+  page: { total: records.length, pageNo: 1, pageSize: 50, pages: 1, hasNext: false, hasPrevious: false },
   traceId: 'trace',
   timestamp: 1,
 } as PageResultRecord<DdcAiUsageFeedbackResult>)
@@ -66,7 +66,7 @@ describe('AiFeedbackPanel', () => {
     renderWithQueryClient(<AiFeedbackPanel resourceId="810001" />)
 
     expect(await screen.findByText('01JAX0M7Q9K2R5T8V1W4X7Y0ZB')).toBeInTheDocument()
-    expect(aiApi.pageAiUsageFeedback.mock.calls[0][1]).toEqual({ pageNo: 1, pageSize: 20 })
+    expect(aiApi.pageAiUsageFeedback.mock.calls[0][1]).toEqual({ pageNo: 1, pageSize: 50 })
 
     fireEvent.change(screen.getByRole('textbox', { name: '版本号' }), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('radio', { name: '失败' }))
@@ -75,7 +75,7 @@ describe('AiFeedbackPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /筛\s*选/ }))
 
     await waitFor(() => expect(aiApi.pageAiUsageFeedback).toHaveBeenLastCalledWith('810001', {
-      versionNo: '3', outcome: 'FAILURE', scoreSource: 'JUDGE', maxScore: 60, pageNo: 1, pageSize: 20,
+      versionNo: '3', outcome: 'FAILURE', scoreSource: 'JUDGE', maxScore: 60, pageNo: 1, pageSize: 50,
     }, expect.anything()))
   })
 

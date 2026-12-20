@@ -305,7 +305,11 @@
       "nav.aiEditor": "Prompt / Skill 编辑",
       "nav.siEditorNew": "新建 Agent / MCP",
       "nav.siEditor": "Agent / MCP 编辑",
-      "nav.siShareApprovals": "SI 共享审批"
+      "nav.siShareApprovals": "SI 共享审批",
+      "common.keyword": "关键词",
+      "common.inputPlaceholder": "请输入",
+      "common.selectPlaceholder": "请选择",
+      "scope.namespaceLabel": "命名空间"
     },
     "en-US": {
       "common.save": "Save",
@@ -612,7 +616,11 @@
       "nav.aiEditor": "Prompt / Skill Editor",
       "nav.siEditorNew": "New Agent / MCP",
       "nav.siEditor": "Agent / MCP Editor",
-      "nav.siShareApprovals": "SI Share Approvals"
+      "nav.siShareApprovals": "SI Share Approvals",
+      "common.keyword": "Keyword",
+      "common.inputPlaceholder": "Enter",
+      "common.selectPlaceholder": "Select",
+      "scope.namespaceLabel": "Namespace"
     }
   },
   "tianshu.ai.editor": {
@@ -2538,7 +2546,10 @@
       "si.share.status.APPROVED": "已批准",
       "si.share.status.REJECTED": "已驳回",
       "si.share.status.WITHDRAWN": "已撤回",
-      "si.share.status.EXPIRED": "已过期"
+      "si.share.status.EXPIRED": "已过期",
+      "si.catalog.semanticQueryLabel": "语义检索",
+      "si.share.viewLabel": "视图",
+      "si.share.historyStatusLabel": "审批状态"
     },
     "en-US": {
       "si.catalog.title": "SI Resource Catalog",
@@ -2740,7 +2751,10 @@
       "si.share.status.REJECTED": "Rejected",
       "si.share.status.WITHDRAWN": "Withdrawn",
       "si.share.status.EXPIRED": "Expired",
-      "si.share.scope.PLATFORM": "Platform Built-in (PLATFORM)"
+      "si.share.scope.PLATFORM": "Platform Built-in (PLATFORM)",
+      "si.catalog.semanticQueryLabel": "Semantic search",
+      "si.share.viewLabel": "View",
+      "si.share.historyStatusLabel": "Review status"
     }
   },
   "tianshu.operationLogs": {
@@ -2811,7 +2825,8 @@
       "time.zone": "Times are shown in {{timeZone}}",
       "title": "Operation logs",
       "filter.dateFrom": "Start date (inclusive)",
-      "filter.dateTo": "End date (inclusive)"
+      "filter.dateTo": "End date (inclusive)",
+      "filter.dateRange": "Date range"
     },
     "zh-CN": {
       "api.detail": "查看操作日志详情",
@@ -2880,7 +2895,8 @@
       "time.zone": "时间按 {{timeZone}} 显示",
       "title": "操作日志",
       "filter.dateFrom": "起始日期（包含）",
-      "filter.dateTo": "结束日期（包含）"
+      "filter.dateTo": "结束日期（包含）",
+      "filter.dateRange": "发生日期"
     }
   },
   "tianshu.modeling": {
@@ -2969,7 +2985,8 @@
       "pager.total": "共 {{total}} 条",
       "tag.yes": "是",
       "tag.no": "否",
-      "tag.root": "顶级节点"
+      "tag.root": "顶级节点",
+      "filter.statusLabel": "状态"
     },
     "en-US": {
       "scope.tenant": "Tenant Data",
@@ -3056,7 +3073,8 @@
       "pager.total": "Total {{total}}",
       "tag.yes": "Yes",
       "tag.no": "No",
-      "tag.root": "Root"
+      "tag.root": "Root",
+      "filter.statusLabel": "Status"
     }
   },
   "tianshu.dashboard": {

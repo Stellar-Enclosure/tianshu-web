@@ -1,5 +1,5 @@
 import type {CatalogScope} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
-import type {PageI18nBundle} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, type PageI18nBundle } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { createDdcTenantQueryKey } from '../query/queryClient'
 import { buildQuery } from '../lib/query'
 import { ddcApi, ddcMutationApi, ddcPageApi, requireDdcExpectedTenantId, type DdcRequestOptions } from './client'
@@ -81,7 +81,7 @@ export const pageI18nPages = (
 ): Promise<PageResultRecord<DdcI18nPageSummary>> => {
   requireDdcExpectedTenantId()
   return ddcPageApi(`${I18N_PATH}/pages?${buildQuery({ ...params,
-    pageNo: params.pageNo ?? 1, pageSize: params.pageSize ?? 20 })}`, options)
+    pageNo: params.pageNo ?? 1, pageSize: params.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE })}`, options)
 }
 
 export const getI18nPage = (id: string, catalogActivationVersion: string, options: RequestOptions = {}): Promise<DdcI18nPage> => {

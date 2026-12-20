@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceSearchField } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Input, InputNumber, Radio, Space, Table, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
@@ -26,7 +27,7 @@ type Filters = {
   maxScore: number | null
 }
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = DEFAULT_WORKSPACE_PAGE_SIZE
 const EMPTY_FILTERS: Filters = { versionNo: '', outcome: 'ALL', scoreSource: 'ALL', maxScore: null }
 const OUTCOME_COLORS: Record<DdcAiOutcome, string> = { SUCCESS: 'success', FAILURE: 'error', UNKNOWN: 'default' }
 
@@ -35,13 +36,13 @@ const failureText = (error: unknown, t: AdminTranslate): string => {
   return formatAdminError(error, t)
 }
 
-const toParams = (filters: Filters, pageNo: number): DdcAiUsageFeedbackPageParams => ({
+const toParams = (filters: Filters, pageNo: number, pageSize: number): DdcAiUsageFeedbackPageParams => ({
   versionNo: /^[1-9][0-9]{0,18}$/.test(filters.versionNo.trim()) ? filters.versionNo.trim() : undefined,
   outcome: filters.outcome === 'ALL' ? undefined : filters.outcome,
   scoreSource: filters.scoreSource === 'ALL' ? undefined : filters.scoreSource,
   maxScore: filters.maxScore ?? undefined,
   pageNo,
-  pageSize: PAGE_SIZE,
+  pageSize,
 })
 
 const excerpt = (label: string, value: string | null, t: AdminTranslate) => (
@@ -58,7 +59,8 @@ export default function AiFeedbackPanel({ resourceId }: Props) {
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS)
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS)
   const [pageNo, setPageNo] = useState(1)
-  const params = useMemo(() => toParams(applied, pageNo), [applied, pageNo])
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE)
+  const params = useMemo(() => toParams(applied, pageNo, pageSize), [applied, pageNo, pageSize])
   const feedbackQuery = useQuery({
     queryKey: ddcAiQueryKeys.usageFeedback(resourceId, params),
     queryFn: ({ signal }) => pageAiUsageFeedback(resourceId, params, { signal }),
@@ -86,34 +88,42 @@ export default function AiFeedbackPanel({ resourceId }: Props) {
     <Card title={t('feedback.title')}>
       <Space orientation="vertical" style={{ width: '100%' }}>
         <Space wrap>
-          <Input aria-label={t('feedback.versionNo')} style={{ width: 100 }} placeholder={t('feedback.versionNo')} value={draft.versionNo}
-            onChange={(event) => setDraft({ ...draft, versionNo: event.target.value })} />
-          <Radio.Group
-            optionType="button"
-            aria-label={t('feedback.outcomeFilter')}
-            value={draft.outcome}
-            onChange={(event) => setDraft({ ...draft, outcome: event.target.value })}
-            options={[
-              { label: t('feedback.allOutcomes'), value: 'ALL' },
-              { label: t('feedback.outcome.SUCCESS'), value: 'SUCCESS' },
-              { label: t('feedback.outcome.FAILURE'), value: 'FAILURE' },
-              { label: t('feedback.outcome.UNKNOWN'), value: 'UNKNOWN' },
-            ]}
-          />
-          <Radio.Group
-            optionType="button"
-            aria-label={t('feedback.scoreSourceFilter')}
-            value={draft.scoreSource}
-            onChange={(event) => setDraft({ ...draft, scoreSource: event.target.value })}
-            options={[
-              { label: t('feedback.allScoreSources'), value: 'ALL' },
-              { label: t('feedback.source.EXPLICIT'), value: 'EXPLICIT' },
-              { label: t('feedback.source.JUDGE'), value: 'JUDGE' },
-              { label: t('feedback.source.NONE'), value: 'NONE' },
-            ]}
-          />
-          <InputNumber aria-label={t('feedback.maxScore')} min={0} max={100} placeholder={t('feedback.maxScorePlaceholder')} value={draft.maxScore}
-            onChange={(value) => setDraft({ ...draft, maxScore: value === null ? null : Number(value) })} />
+          <WorkspaceSearchField label={t('feedback.versionNo')} className="tianshu-inline-search-field">
+            <Input aria-label={t('feedback.versionNo')} style={{ width: 100 }} placeholder={t('common.inputPlaceholder')} value={draft.versionNo}
+              onChange={(event) => setDraft({ ...draft, versionNo: event.target.value })} />
+          </WorkspaceSearchField>
+          <WorkspaceSearchField label={t('feedback.outcome')} className="tianshu-inline-search-field">
+            <Radio.Group
+              optionType="button"
+              aria-label={t('feedback.outcomeFilter')}
+              value={draft.outcome}
+              onChange={(event) => setDraft({ ...draft, outcome: event.target.value })}
+              options={[
+                { label: t('feedback.allOutcomes'), value: 'ALL' },
+                { label: t('feedback.outcome.SUCCESS'), value: 'SUCCESS' },
+                { label: t('feedback.outcome.FAILURE'), value: 'FAILURE' },
+                { label: t('feedback.outcome.UNKNOWN'), value: 'UNKNOWN' },
+              ]}
+            />
+          </WorkspaceSearchField>
+          <WorkspaceSearchField label={t('feedback.scoreSource')} className="tianshu-inline-search-field">
+            <Radio.Group
+              optionType="button"
+              aria-label={t('feedback.scoreSourceFilter')}
+              value={draft.scoreSource}
+              onChange={(event) => setDraft({ ...draft, scoreSource: event.target.value })}
+              options={[
+                { label: t('feedback.allScoreSources'), value: 'ALL' },
+                { label: t('feedback.source.EXPLICIT'), value: 'EXPLICIT' },
+                { label: t('feedback.source.JUDGE'), value: 'JUDGE' },
+                { label: t('feedback.source.NONE'), value: 'NONE' },
+              ]}
+            />
+          </WorkspaceSearchField>
+          <WorkspaceSearchField label={t('feedback.maxScore')} className="tianshu-inline-search-field">
+            <InputNumber aria-label={t('feedback.maxScore')} min={0} max={100} placeholder={t('feedback.maxScorePlaceholder')} value={draft.maxScore}
+              onChange={(value) => setDraft({ ...draft, maxScore: value === null ? null : Number(value) })} />
+          </WorkspaceSearchField>
           <Button type="primary" onClick={() => { setApplied(draft); setPageNo(1) }}>{t('feedback.filter')}</Button>
           <Button onClick={() => { setDraft(EMPTY_FILTERS); setApplied(EMPTY_FILTERS); setPageNo(1) }}>{t('common.reset')}</Button>
         </Space>
@@ -140,9 +150,14 @@ export default function AiFeedbackPanel({ resourceId }: Props) {
           }}
           pagination={{
             current: pageNo,
-            pageSize: PAGE_SIZE,
+            pageSize,
             total: feedbackQuery.data?.page.total ?? 0,
-            onChange: setPageNo,
+            showSizeChanger: true,
+            pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
+            onChange: (nextPage, nextSize) => {
+              setPageNo(nextSize === pageSize ? nextPage : 1)
+              setPageSize(nextSize)
+            },
           }}
         />
       </Space>

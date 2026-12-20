@@ -1,5 +1,5 @@
 import {Link} from 'react-router-dom'
-import { WorkspaceList, WorkspaceSearchBar, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceSearchBar, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {Alert, Descriptions, Input, Select, Space, Tag, Typography} from 'antd'
@@ -15,7 +15,7 @@ export default function ResourceMetadataPage() {
   const {authorization} = useAuth()
   const {embedded} = useEmbeddedWorkbench()
   const {t} = usePageMessages('tianshu.metadata')
-  const defaultQuery = (): ResourceMetadataQuery => ({...currentCatalogTarget(authorization!.binding), pageNo: 1, pageSize: 20})
+  const defaultQuery = (): ResourceMetadataQuery => ({...currentCatalogTarget(authorization!.binding), pageNo: 1, pageSize: DEFAULT_WORKSPACE_PAGE_SIZE})
   const [filters, setFilters] = useState<ResourceMetadataQuery>(defaultQuery)
   const [query, setQuery] = useState(filters)
   const result = useQuery({queryKey: ['resource-metadata', authorization?.binding, query],
@@ -79,28 +79,76 @@ export default function ResourceMetadataPage() {
       preserveTableOnEmpty
       filters={(
         <Space orientation="vertical" size={8} style={{width: '100%'}}>
-          <ScopeSelects value={filters} onChange={scope => setFilters({...filters, ...scope})} />
+          <ScopeSelects labeled value={filters} onChange={scope => setFilters({...filters, ...scope})} />
           <WorkspaceSearchBar
-            items={[
-              <Input key="query" aria-label={t('metadata.search')} placeholder={t('metadata.search')} value={filters.query ?? ''}
-                onChange={event => setFilters({...filters, query: event.target.value})} />,
-              <Select key="resourceType" aria-label={t('metadata.type')} placeholder={t('metadata.type')} allowClear style={{width: '100%'}}
-                value={filters.resourceType} onChange={resourceType => setFilters({...filters, resourceType})}
-                options={resourceTypeOptions} />,
-              <Select key="metadataKind" aria-label={t('metadata.kind')} placeholder={t('metadata.kind')} allowClear style={{width: '100%'}}
-                value={filters.metadataKind} onChange={metadataKind => setFilters({...filters, metadataKind})}
-                options={metadataKindOptions} />,
-              <Input key="catalogActivationVersion" aria-label={t('catalog.version')} placeholder={t('catalog.version')} value={filters.catalogActivationVersion ?? ''}
-                onChange={event => setFilters({...filters, catalogActivationVersion: event.target.value})} />,
-              <Input key="catalogScopeId" aria-label={t('catalog.scopeId')} placeholder={t('catalog.scopeId')} value={filters.catalogScopeId ?? ''}
-                onChange={event => setFilters({...filters, catalogScopeId: event.target.value})} />,
-              <Select key="lifecycle" aria-label={t('metadata.lifecycle')} placeholder={t('metadata.lifecycle')} allowClear style={{width: '100%'}}
-                value={filters.lifecycle} onChange={lifecycle => setFilters({...filters, lifecycle})}
-                options={lifecycleOptions} />,
-              <Input key="producerId" aria-label={t('metadata.producer')} placeholder={t('metadata.producer')} value={filters.producerId ?? ''}
-                onChange={event => setFilters({...filters, producerId: event.target.value})} />,
-              <Input key="permissionCode" aria-label={t('metadata.permissions')} placeholder={t('metadata.permissions')} value={filters.permissionCode ?? ''}
-                onChange={event => setFilters({...filters, permissionCode: event.target.value})} />,
+            fields={[
+              {
+                key: 'query',
+                label: t('common.keyword'),
+                control: (
+                  <Input aria-label={t('metadata.search')} placeholder={t('common.inputPlaceholder')} value={filters.query ?? ''}
+                    onChange={event => setFilters({...filters, query: event.target.value})} />
+                ),
+              },
+              {
+                key: 'resourceType',
+                label: t('metadata.type'),
+                control: (
+                  <Select aria-label={t('metadata.type')} placeholder={t('common.selectPlaceholder')} allowClear style={{width: '100%'}}
+                    value={filters.resourceType} onChange={resourceType => setFilters({...filters, resourceType})}
+                    options={resourceTypeOptions} />
+                ),
+              },
+              {
+                key: 'metadataKind',
+                label: t('metadata.kind'),
+                control: (
+                  <Select aria-label={t('metadata.kind')} placeholder={t('common.selectPlaceholder')} allowClear style={{width: '100%'}}
+                    value={filters.metadataKind} onChange={metadataKind => setFilters({...filters, metadataKind})}
+                    options={metadataKindOptions} />
+                ),
+              },
+              {
+                key: 'catalogActivationVersion',
+                label: t('catalog.version'),
+                control: (
+                  <Input aria-label={t('catalog.version')} placeholder={t('common.inputPlaceholder')} value={filters.catalogActivationVersion ?? ''}
+                    onChange={event => setFilters({...filters, catalogActivationVersion: event.target.value})} />
+                ),
+              },
+              {
+                key: 'catalogScopeId',
+                label: t('catalog.scopeId'),
+                control: (
+                  <Input aria-label={t('catalog.scopeId')} placeholder={t('common.inputPlaceholder')} value={filters.catalogScopeId ?? ''}
+                    onChange={event => setFilters({...filters, catalogScopeId: event.target.value})} />
+                ),
+              },
+              {
+                key: 'lifecycle',
+                label: t('metadata.lifecycle'),
+                control: (
+                  <Select aria-label={t('metadata.lifecycle')} placeholder={t('common.selectPlaceholder')} allowClear style={{width: '100%'}}
+                    value={filters.lifecycle} onChange={lifecycle => setFilters({...filters, lifecycle})}
+                    options={lifecycleOptions} />
+                ),
+              },
+              {
+                key: 'producerId',
+                label: t('metadata.producer'),
+                control: (
+                  <Input aria-label={t('metadata.producer')} placeholder={t('common.inputPlaceholder')} value={filters.producerId ?? ''}
+                    onChange={event => setFilters({...filters, producerId: event.target.value})} />
+                ),
+              },
+              {
+                key: 'permissionCode',
+                label: t('metadata.permissions'),
+                control: (
+                  <Input aria-label={t('metadata.permissions')} placeholder={t('common.inputPlaceholder')} value={filters.permissionCode ?? ''}
+                    onChange={event => setFilters({...filters, permissionCode: event.target.value})} />
+                ),
+              },
             ]}
             defaultVisibleCount={4}
             onSearch={() => setQuery({...filters, pageNo: 1})}
@@ -130,10 +178,10 @@ export default function ResourceMetadataPage() {
       pagination={{
         mode: 'page',
         current: query.pageNo ?? 1,
-        pageSize: query.pageSize ?? 20,
+        pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE,
         total: result.data?.page.total ?? 0,
         showSizeChanger: true,
-        pageSizeOptions: [10, 20, 50],
+        pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
         onChange: (pageNo, pageSize) => setQuery({...query, pageNo, pageSize}),
       }}
     />

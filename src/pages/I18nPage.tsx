@@ -5,8 +5,11 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons'
 import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
   WorkspaceEllipsisText,
   WorkspaceList,
+  WorkspaceSearchField,
   WorkspaceTable,
   type WorkspaceTableColumn,
   useEmbeddedWorkbench,
@@ -93,7 +96,7 @@ export default function I18nPage() {
     keyword: '',
   })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
 
   // Locale manager modal state
   const [localeManagerOpen, setLocaleManagerOpen] = useState(false)
@@ -538,53 +541,83 @@ export default function I18nPage() {
           resetLabel: t('common.reset'),
           onSearch: applySearch,
           onReset: resetSearch,
-          items: [
-            <Select
-              key="appCode"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: '100%' }}
-              placeholder={t('v2.filter.appCode')}
-              value={draftAppCode || undefined}
-              onChange={(val) => setDraftAppCode(val ?? '')}
-              options={appOptions}
-            />,
-            <Input
-              key="pageCode"
-              allowClear
-              placeholder={t('v2.filter.pageCode')}
-              value={draftPageCode}
-              onChange={(e) => setDraftPageCode(e.target.value)}
-            />,
-            <Input
-              key="elementKey"
-              allowClear
-              placeholder={t('v2.filter.elementKey')}
-              value={draftElementKey}
-              onChange={(e) => setDraftElementKey(e.target.value)}
-            />,
-            <Select
-              key="localeCode"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              style={{ width: '100%' }}
-              placeholder={t('v2.filter.localeCode')}
-              value={draftLocaleCode || undefined}
-              onChange={(val) => setDraftLocaleCode(val ?? '')}
-              options={locales.map((item) => ({
-                value: item.localeCode,
-                label: `${item.localeName} (${item.localeCode})`,
-              }))}
-            />,
-            <Input
-              key="keyword"
-              allowClear
-              placeholder={t('v2.filter.keyword')}
-              value={draftKeyword}
-              onChange={(e) => setDraftKeyword(e.target.value)}
-            />,
+          fields: [
+            {
+              key: 'appCode',
+              label: t('v2.col.appCode'),
+              control: (
+                <Select
+                  aria-label={t('v2.col.appCode')}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: '100%' }}
+                  placeholder={t('common.selectPlaceholder')}
+                  value={draftAppCode || undefined}
+                  onChange={(val) => setDraftAppCode(val ?? '')}
+                  options={appOptions}
+                />
+              ),
+            },
+            {
+              key: 'pageCode',
+              label: t('v2.col.pageCode'),
+              control: (
+                <Input
+                  aria-label={t('v2.col.pageCode')}
+                  allowClear
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draftPageCode}
+                  onChange={(e) => setDraftPageCode(e.target.value)}
+                />
+              ),
+            },
+            {
+              key: 'elementKey',
+              label: t('v2.col.elementKey'),
+              control: (
+                <Input
+                  aria-label={t('v2.col.elementKey')}
+                  allowClear
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draftElementKey}
+                  onChange={(e) => setDraftElementKey(e.target.value)}
+                />
+              ),
+            },
+            {
+              key: 'localeCode',
+              label: t('v2.col.localeCode'),
+              control: (
+                <Select
+                  aria-label={t('v2.col.localeCode')}
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: '100%' }}
+                  placeholder={t('common.selectPlaceholder')}
+                  value={draftLocaleCode || undefined}
+                  onChange={(val) => setDraftLocaleCode(val ?? '')}
+                  options={locales.map((item) => ({
+                    value: item.localeCode,
+                    label: `${item.localeName} (${item.localeCode})`,
+                  }))}
+                />
+              ),
+            },
+            {
+              key: 'keyword',
+              label: t('common.keyword'),
+              control: (
+                <Input
+                  aria-label={t('common.keyword')}
+                  allowClear
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draftKeyword}
+                  onChange={(e) => setDraftKeyword(e.target.value)}
+                />
+              ),
+            },
           ],
         }}
         actions={
@@ -612,8 +645,10 @@ export default function I18nPage() {
           current: pageNo,
           pageSize,
           total: entriesQuery.data?.page.total ?? 0,
+          showSizeChanger: true,
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (nextPage, nextSize) => {
-            setPageNo(nextPage)
+            setPageNo(nextSize === pageSize ? nextPage : 1)
             setPageSize(nextSize)
           },
         }}
@@ -638,13 +673,16 @@ export default function I18nPage() {
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <Input
-              allowClear
-              style={{ width: 260 }}
-              placeholder={t('v2.locale.searchPlaceholder')}
-              value={localeKeyword}
-              onChange={(e) => setLocaleKeyword(e.target.value)}
-            />
+            <WorkspaceSearchField label={t('common.keyword')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('common.keyword')}
+                allowClear
+                style={{ width: 260 }}
+                placeholder={t('v2.locale.searchPlaceholder')}
+                value={localeKeyword}
+                onChange={(e) => setLocaleKeyword(e.target.value)}
+              />
+            </WorkspaceSearchField>
             <Space>
               <Button icon={<ReloadOutlined />} loading={localesQuery.isFetching} onClick={() => void localesQuery.refetch()}>
                 {t('common.refresh')}

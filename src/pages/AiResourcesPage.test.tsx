@@ -73,7 +73,7 @@ const page = (records: DdcAiResourceSummary[]): PageResultRecord<DdcAiResourceSu
   page: {
     total: records.length,
     pageNo: 1,
-    pageSize: 20,
+    pageSize: 50,
     pages: records.length === 0 ? 0 : 1,
     hasNext: false,
     hasPrevious: false,
@@ -125,7 +125,7 @@ describe('AiResourcesPage', () => {
     expect(await screen.findByText('订单审核')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '新建 Prompt' })).toBeInTheDocument()
     expect(aiApi.pageAiResources).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'PROMPT', pageNo: 1, pageSize: 20 }),
+      expect.objectContaining({ kind: 'PROMPT', pageNo: 1, pageSize: 50 }),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
   })
@@ -136,7 +136,7 @@ describe('AiResourcesPage', () => {
 
     expect(await screen.findByText('订单审核')).toBeInTheDocument()
     expect(aiApi.pageAiResources).toHaveBeenCalledWith(
-      expect.objectContaining({ ...scope, kind: 'PROMPT', resourceKeyPrefix: 'review', pageNo: 1, pageSize: 20 }),
+      expect.objectContaining({ ...scope, kind: 'PROMPT', resourceKeyPrefix: 'review', pageNo: 1, pageSize: 50 }),
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
 

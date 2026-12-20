@@ -23,9 +23,9 @@ const pageRecord = (records: unknown[], total: number, pageNo = 1) => ({
   page: {
     total,
     pageNo,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: pageNo < Math.ceil(total / 10),
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: pageNo < Math.ceil(total / 50),
     hasPrevious: pageNo > 1,
   },
   traceId: 'trace-instances',
@@ -53,19 +53,25 @@ const workload = () => ({
 })
 
 const scopeInputs = (): HTMLInputElement[] =>
-  Array.from(document.querySelectorAll('input.ant-select-input')) as HTMLInputElement[]
+  Array.from(document.querySelectorAll('[data-region="query"] input.ant-select-input')) as HTMLInputElement[]
 
 const typeAndEnter = (input: HTMLInputElement, value: string): void => {
   fireEvent.change(input, { target: { value } })
   fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 13 })
 }
 
+const selectOption = async (input: HTMLInputElement, value: string, optionText: RegExp): Promise<void> => {
+  fireEvent.mouseDown(input)
+  await screen.findAllByText(optionText)
+  typeAndEnter(input, value)
+}
+
 const fillCompleteScope = async (): Promise<void> => {
   await waitFor(() => expect(scopeInputs()).toHaveLength(4))
-  typeAndEnter(scopeInputs()[0], 'pay-biz')
-  typeAndEnter(scopeInputs()[1], 'default')
-  typeAndEnter(scopeInputs()[2], 'prod')
-  typeAndEnter(scopeInputs()[3], 'orders')
+  await selectOption(scopeInputs()[0], 'pay-biz', /pay-biz/)
+  await selectOption(scopeInputs()[1], 'default', /default/)
+  await selectOption(scopeInputs()[2], 'prod', /prod/)
+  await selectOption(scopeInputs()[3], 'orders', /orders/)
 }
 
 const mockScopeEndpoints = (
@@ -150,17 +156,19 @@ describe('InstancesPage', () => {
   })
 
   it('requests instances with submitted scope and preserves server page metadata', async () => {
-    mockScopeEndpoints(() => jsonResponse(pageRecord([workload()], 21)))
+    mockScopeEndpoints(() => jsonResponse(pageRecord([workload()], 61)))
     renderWithQueryClient(<InstancesPage />)
 
     await fillCompleteScope()
     fireEvent.click(screen.getByRole('button', { name: /查\s*询/ }))
 
     expect(await screen.findByText('orders-primary')).toBeInTheDocument()
-    expect(screen.getByText('共 21 条')).toBeInTheDocument()
+    expect(screen.getByText('共 61 条')).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-region="query"] .se-tl-search-label')).toHaveLength(4)
+    expect(screen.getByText('50 条/页')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/api/v1/tianshu/instances/page?bizCode=pay-biz&env=prod&appCode=orders&pageNo=1&pageSize=10',
+        '/api/v1/tianshu/instances/page?bizCode=pay-biz&env=prod&appCode=orders&pageNo=1&pageSize=50',
       ),
       expect.anything(),
     )
@@ -169,7 +177,7 @@ describe('InstancesPage', () => {
   it('resets to the first server page when the scope is submitted again', async () => {
     mockScopeEndpoints((url) => {
       const pageNo = Number(new URL(url, 'http://tianshu.test').searchParams.get('pageNo') ?? '1')
-      return jsonResponse(pageRecord([workload()], 21, pageNo))
+      return jsonResponse(pageRecord([workload()], 61, pageNo))
     })
     renderWithQueryClient(<InstancesPage />)
 
@@ -179,13 +187,13 @@ describe('InstancesPage', () => {
 
     fireEvent.click(screen.getByTitle('2'))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('pageNo=2&pageSize=10'),
+      expect.stringContaining('pageNo=2&pageSize=50'),
       expect.anything(),
     ))
 
     fireEvent.click(screen.getByRole('button', { name: /查\s*询/ }))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('pageNo=1&pageSize=10'),
+      expect.stringContaining('pageNo=1&pageSize=50'),
       expect.anything(),
     ))
   })

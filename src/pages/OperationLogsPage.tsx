@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query'
-import {WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {DEFAULT_WORKSPACE_PAGE_SIZE, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {Alert, Button, DatePicker, Descriptions, Drawer, Grid, Input, InputNumber, Select, Typography} from 'antd'
 import type {Dayjs} from 'dayjs'
 import {Link} from 'react-router-dom'
@@ -48,9 +48,9 @@ export default function OperationLogsPage() {
 function OperationLogSession({identity, detailAllowed, publishAllowed}: {identity: string; detailAllowed: boolean; publishAllowed: boolean}) {
   const {t, locale} = usePageMessages('tianshu.operationLogs')
   const {embedded, active} = useEmbeddedWorkbench()
-  const [draft, setDraft] = useState<OperationLogPageQuery>({limit: 50})
+  const [draft, setDraft] = useState<OperationLogPageQuery>({limit: DEFAULT_WORKSPACE_PAGE_SIZE})
   const [dates, setDates] = useState<[Dayjs | null, Dayjs | null] | null>(null)
-  const [pages, setPages] = useState<OperationLogPageQuery[]>([{limit: 50}])
+  const [pages, setPages] = useState<OperationLogPageQuery[]>([{limit: DEFAULT_WORKSPACE_PAGE_SIZE}])
   const [pageIndex, setPageIndex] = useState(0)
   const [selected, setSelected] = useState<OperationLogSummary | null>(null)
   const trigger = useRef<HTMLElement | null>(null)
@@ -87,9 +87,9 @@ function OperationLogSession({identity, detailAllowed, publishAllowed}: {identit
     setSelected(null)
   }
   const reset = () => {
-    setDraft({limit: 50})
+    setDraft({limit: DEFAULT_WORKSPACE_PAGE_SIZE})
     setDates(null)
-    setPages([{limit: 50}])
+    setPages([{limit: DEFAULT_WORKSPACE_PAGE_SIZE}])
     setPageIndex(0)
     setSelected(null)
   }
@@ -200,24 +200,54 @@ function OperationLogSession({identity, detailAllowed, publishAllowed}: {identit
     <WorkspaceList ariaLabel={t('title')}
       preserveTableOnEmpty
       search={{
-        items: [
-          <DatePicker.RangePicker key="dates" value={dates} format="YYYY-MM-DD" style={{width: '100%'}}
-            placeholder={[t('filter.dateFrom'), t('filter.dateTo')]}
-            onChange={value => {
-              setDates(value)
-              setDraft({...draft, ...(value ? operationLogDateWindow(value) : {from: undefined, to: undefined})})
-            }} />,
-          ...primaryTextFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
-            maxLength={max} placeholder={t('filter.' + key)}
-            value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />),
-          <Select key="outcome" aria-label={t('filter.outcome')} placeholder={t('filter.outcome')} allowClear style={{width: '100%'}}
-            value={draft.outcome} onChange={outcome => setDraft({...draft, outcome})}
-            options={operationLogOutcomes.map(value => ({value, label: t('outcome.' + value)}))} />,
-          ...secondaryTextFilters.map(([key, max]) => <Input key={key} aria-label={t('filter.' + key)}
-            maxLength={max} placeholder={t('filter.' + key)}
-            value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />),
-          <InputNumber key="limit" aria-label={t('filter.limit')} min={1} max={100} value={draft.limit} style={{width: '100%'}}
-            onChange={limit => setDraft({...draft, limit: limit ?? undefined})} />,
+        fields: [
+          {
+            key: 'dates',
+            label: t('filter.dateRange'),
+            control: (
+              <DatePicker.RangePicker value={dates} format="YYYY-MM-DD" style={{width: '100%'}}
+                placeholder={[t('filter.dateFrom'), t('filter.dateTo')]}
+                onChange={value => {
+                  setDates(value)
+                  setDraft({...draft, ...(value ? operationLogDateWindow(value) : {from: undefined, to: undefined})})
+                }} />
+            ),
+          },
+          ...primaryTextFilters.map(([key, max]) => ({
+            key,
+            label: t('filter.' + key),
+            control: (
+              <Input aria-label={t('filter.' + key)}
+                maxLength={max} placeholder={t('common.inputPlaceholder')}
+                value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />
+            ),
+          })),
+          {
+            key: 'outcome',
+            label: t('filter.outcome'),
+            control: (
+              <Select aria-label={t('filter.outcome')} placeholder={t('common.selectPlaceholder')} allowClear style={{width: '100%'}}
+                value={draft.outcome} onChange={outcome => setDraft({...draft, outcome})}
+                options={operationLogOutcomes.map(value => ({value, label: t('outcome.' + value)}))} />
+            ),
+          },
+          ...secondaryTextFilters.map(([key, max]) => ({
+            key,
+            label: t('filter.' + key),
+            control: (
+              <Input aria-label={t('filter.' + key)}
+                maxLength={max} placeholder={t('common.inputPlaceholder')}
+                value={draft[key] ?? ''} onChange={event => setDraft({...draft, [key]: event.target.value})} />
+            ),
+          })),
+          {
+            key: 'limit',
+            label: t('filter.limit'),
+            control: (
+              <InputNumber aria-label={t('filter.limit')} min={1} max={100} value={draft.limit} style={{width: '100%'}}
+                onChange={limit => setDraft({...draft, limit: limit ?? undefined})} />
+            ),
+          },
         ],
         defaultVisibleCount: 4,
         onSearch: applyFilters,

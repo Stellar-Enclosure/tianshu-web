@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { DownOutlined } from '@ant-design/icons'
 import {
   keepPreviousData,
@@ -31,7 +31,11 @@ import type {
   DdcPublishResult,
 } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
-import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
+import AppSelect from '../components/scope/AppSelect'
+import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
+import NamespaceSelect from '../components/scope/NamespaceSelect'
+import { type ScopeValue } from '../components/scope/ScopeSelects'
 import { usePageState } from '../hooks/usePageState'
 import {
   buildQuery,
@@ -79,7 +83,7 @@ export default function ConfigsPage() {
   const { message, modal } = App.useApp()
   const screens = Grid.useBreakpoint()
   const queryClient = useQueryClient()
-  const [configPageState, setConfigPageState] = useState(() => savedSnapshot?.page ?? { pageNo: 1, pageSize: 10 })
+  const [configPageState, setConfigPageState] = useState(() => savedSnapshot?.page ?? { pageNo: 1, pageSize: DEFAULT_WORKSPACE_PAGE_SIZE })
   const configPage = {
     page: configPageState,
     resetPage: () => setConfigPageState((current) => ({ ...current, pageNo: 1 })),
@@ -258,7 +262,7 @@ export default function ConfigsPage() {
 
   const closeVersions = () => {
     setVersionsConfig(null)
-    versionPage.onTableChange(1, 10)
+    versionPage.onTableChange(1, DEFAULT_WORKSPACE_PAGE_SIZE)
   }
 
   const confirmPublish = (config: DdcConfig) => {
@@ -470,16 +474,68 @@ export default function ConfigsPage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <ScopeSelects
-              value={draftScope}
-              onChange={setDraftScope}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draftScope.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraftScope({ ...draftScope, bizCode, namespaceCode: '', env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'namespaceCode',
+              label: t('scope.namespaceLabel'),
+              control: (
+                <NamespaceSelect
+                  value={draftScope.namespaceCode}
+                  bizCode={draftScope.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.namespaceLabel')}
+                  onChange={(namespaceCode) => setDraftScope({ ...draftScope, namespaceCode, env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('scope.envLabel'),
+              control: (
+                <EnvSelect
+                  value={draftScope.env}
+                  bizCode={draftScope.bizCode}
+                  namespaceCode={draftScope.namespaceCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.envLabel')}
+                  onChange={(env) => setDraftScope({ ...draftScope, env, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('scope.appLabel'),
+              control: (
+                <AppSelect
+                  value={draftScope.appCode}
+                  bizCode={draftScope.bizCode}
+                  namespaceCode={draftScope.namespaceCode}
+                  env={draftScope.env}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.appLabel')}
+                  onChange={(appCode) => setDraftScope({ ...draftScope, appCode })}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <PermissionButton resourceKey="tianshu.button.ConfigsPage.write" type="primary" onClick={openNewDialog}>
             {t('actions.create')}
@@ -508,7 +564,7 @@ export default function ConfigsPage() {
           pageSize: configPage.page.pageSize,
           total: configsQuery.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: configPage.onTableChange,
         }}
         footer={configsQuery.data ? t('common.total', { total: configsQuery.data.page.total }) : undefined}
@@ -546,7 +602,7 @@ export default function ConfigsPage() {
                 ?? versionPage.page.pageSize,
               total: versionsQuery.data?.page.total ?? 0,
               showSizeChanger: true,
-              pageSizeOptions: [10, 20, 50],
+              pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
               showTotal: (total) => t('common.total', { total }),
               onChange: versionPage.onTableChange,
             }}

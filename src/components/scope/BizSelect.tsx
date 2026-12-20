@@ -7,6 +7,7 @@ type Props = {
   onChange?: (value: string) => void
   disabled?: boolean
   placeholder?: string
+  ariaLabel?: string
 }
 
 const filterOption: SelectProps['filterOption'] = (input, option) => {
@@ -16,12 +17,13 @@ const filterOption: SelectProps['filterOption'] = (input, option) => {
     || String(option?.label ?? '').toLowerCase().includes(needle)
 }
 
-export default function BizSelect({ value, onChange, disabled, placeholder }: Props) {
+export default function BizSelect({ value, onChange, disabled, placeholder, ariaLabel }: Props) {
   const {t} = usePageMessages('common')
   const query = useScopeOption('/api/v1/tianshu/bizs')
   const bizs = query.data ?? []
   return (
     <Select<string>
+      aria-label={ariaLabel}
       allowClear
       showSearch
       value={value || undefined}

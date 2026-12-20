@@ -21,9 +21,9 @@ const pageRecord = (total = 12) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -47,6 +47,9 @@ describe('EnvPage', () => {
 
     expect(await screen.findByText('开发环境')).toBeInTheDocument()
     expect(screen.getByText('共 12 条')).toBeInTheDocument()
+    expect(screen.getByText('关键词')).toBeInTheDocument()
+    expect(document.querySelector('[data-region="query"] .se-tl-search-colon')).toHaveTextContent('：')
+    expect(screen.getByText('50 条/页')).toBeInTheDocument()
 
     const keyword = screen.getByPlaceholderText('名称模糊查询')
     fireEvent.change(keyword, { target: { value: 'dev' } })

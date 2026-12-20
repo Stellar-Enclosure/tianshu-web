@@ -1,5 +1,5 @@
 import {PermissionButton} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -92,7 +92,7 @@ export default function PublishTasksPage() {
   const { message, modal } = App.useApp()
   const screens = Grid.useBreakpoint()
   const queryClient = useQueryClient()
-  const [page, setPage] = useState(() => savedSnapshot?.page ?? { pageNo: 1, pageSize: 10 })
+  const [page, setPage] = useState(() => savedSnapshot?.page ?? { pageNo: 1, pageSize: DEFAULT_WORKSPACE_PAGE_SIZE })
   const pageState = {
     page,
     resetPage: () => setPage((current) => ({ ...current, pageNo: 1 })),
@@ -388,53 +388,92 @@ export default function PublishTasksPage() {
         ariaLabel={t('title')}
         preserveTableOnEmpty
         search={{
-          items: [
-            <Select
-              key="status"
-              aria-label={t('common.status')}
-              allowClear
-              placeholder={t('common.status')}
-              value={draft.status || undefined}
-              options={['PENDING', 'DISPATCHED', 'SUCCESS', 'FAILED', 'TIMEOUT']
-                .map((value) => ({ value, label: taskStatusLabel(value) }))}
-              onChange={(status = '') => setDraft({ ...draft, status })}
-              style={{ width: '100%' }}
-            />,
-            <Input
-              key="changeId"
-              placeholder={t('fields.changeId')}
-              value={draft.changeId}
-              onChange={(event) => setDraft({
-                ...draft,
-                changeId: event.target.value,
-              })}
-            />,
-            <BizSelect
-              key="bizCode"
-              value={draft.bizCode}
-              onChange={(bizCode) => setDraft({ ...draft, bizCode, namespaceCode: '', env: '', appCode: '' })}
-            />,
-            <EnvSelect
-              key="env"
-              value={draft.env}
-              bizCode={draft.bizCode}
-              namespaceCode={draft.namespaceCode}
-              onChange={(env) => setDraft({ ...draft, env, appCode: '' })}
-            />,
-            <NamespaceSelect
-              key="namespaceCode"
-              value={draft.namespaceCode}
-              bizCode={draft.bizCode}
-              onChange={(namespaceCode) => setDraft({ ...draft, namespaceCode, env: '', appCode: '' })}
-            />,
-            <AppSelect
-              key="appCode"
-              value={draft.appCode}
-              bizCode={draft.bizCode}
-              namespaceCode={draft.namespaceCode}
-              env={draft.env}
-              onChange={(appCode) => setDraft({ ...draft, appCode })}
-            />,
+          fields: [
+            {
+              key: 'status',
+              label: t('common.status'),
+              control: (
+                <Select
+                  aria-label={t('common.status')}
+                  allowClear
+                  placeholder={t('common.selectPlaceholder')}
+                  value={draft.status || undefined}
+                  options={['PENDING', 'DISPATCHED', 'SUCCESS', 'FAILED', 'TIMEOUT']
+                    .map((value) => ({ value, label: taskStatusLabel(value) }))}
+                  onChange={(status = '') => setDraft({ ...draft, status })}
+                  style={{ width: '100%' }}
+                />
+              ),
+            },
+            {
+              key: 'changeId',
+              label: t('fields.changeId'),
+              control: (
+                <Input
+                  aria-label={t('fields.changeId')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draft.changeId}
+                  onChange={(event) => setDraft({
+                    ...draft,
+                    changeId: event.target.value,
+                  })}
+                />
+              ),
+            },
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraft({ ...draft, bizCode, namespaceCode: '', env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('scope.envLabel'),
+              control: (
+                <EnvSelect
+                  value={draft.env}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.envLabel')}
+                  onChange={(env) => setDraft({ ...draft, env, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'namespaceCode',
+              label: t('scope.namespaceLabel'),
+              control: (
+                <NamespaceSelect
+                  value={draft.namespaceCode}
+                  bizCode={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.namespaceLabel')}
+                  onChange={(namespaceCode) => setDraft({ ...draft, namespaceCode, env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('scope.appLabel'),
+              control: (
+                <AppSelect
+                  value={draft.appCode}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  env={draft.env}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.appLabel')}
+                  onChange={(appCode) => setDraft({ ...draft, appCode })}
+                />
+              ),
+            },
           ],
           defaultVisibleCount: 4,
           onSearch: applyFilter,
@@ -474,7 +513,7 @@ export default function PublishTasksPage() {
           pageSize: tasksQuery.data?.page.pageSize ?? pageState.page.pageSize,
           total: tasksQuery.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={tasksQuery.data ? t('common.total', { total: tasksQuery.data.page.total }) : undefined}

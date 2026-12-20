@@ -10,6 +10,7 @@ type Props = {
   env?: string
   disabled?: boolean
   placeholder?: string
+  ariaLabel?: string
 }
 
 const filterOption: SelectProps['filterOption'] = (input, option) => {
@@ -19,7 +20,7 @@ const filterOption: SelectProps['filterOption'] = (input, option) => {
     || String(option?.label ?? '').toLowerCase().includes(needle)
 }
 
-export default function AppSelect({ value, onChange, bizCode = '', namespaceCode = '', env = '', disabled, placeholder }: Props) {
+export default function AppSelect({ value, onChange, bizCode = '', namespaceCode = '', env = '', disabled, placeholder, ariaLabel }: Props) {
   const {t} = usePageMessages('common')
   const query = useScopeOption(withParams(
     '/api/v1/tianshu/apps',
@@ -28,6 +29,7 @@ export default function AppSelect({ value, onChange, bizCode = '', namespaceCode
   const apps = query.data ?? []
   return (
     <Select<string>
+      aria-label={ariaLabel}
       allowClear
       showSearch
       value={value || undefined}

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   Alert,
   Button,
@@ -17,7 +17,11 @@ import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { AdminPageState as PageState } from '../components/page/AdminPageState'
 import type { RegistryInstance, RegistryService } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
-import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
+import AppSelect from '../components/scope/AppSelect'
+import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
+import NamespaceSelect from '../components/scope/NamespaceSelect'
+import { type ScopeValue } from '../components/scope/ScopeSelects'
 import { usePageState } from '../hooks/usePageState'
 import { buildQuery, formatTime } from '../lib/query'
 import { emptyScope } from '../lib/scopeDefaults'
@@ -130,7 +134,7 @@ export default function RegistryPage() {
 
   const closeInstances = () => {
     setSelectedService(null)
-    instancePage.onTableChange(1, 10)
+    instancePage.onTableChange(1, DEFAULT_WORKSPACE_PAGE_SIZE)
   }
 
   const serviceColumns: readonly WorkspaceTableColumn<RegistryService>[] = [
@@ -215,13 +219,69 @@ export default function RegistryPage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <ScopeSelects value={draft} onChange={setDraft} />
-            <Button type="primary" loading={servicesQuery.isFetching} onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraft({ ...draft, bizCode, namespaceCode: '', env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'namespaceCode',
+              label: t('scope.namespaceLabel'),
+              control: (
+                <NamespaceSelect
+                  value={draft.namespaceCode}
+                  bizCode={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.namespaceLabel')}
+                  onChange={(namespaceCode) => setDraft({ ...draft, namespaceCode, env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('scope.envLabel'),
+              control: (
+                <EnvSelect
+                  value={draft.env}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.envLabel')}
+                  onChange={(env) => setDraft({ ...draft, env, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('scope.appLabel'),
+              control: (
+                <AppSelect
+                  value={draft.appCode}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  env={draft.env}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.appLabel')}
+                  onChange={(appCode) => setDraft({ ...draft, appCode })}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          loading: servicesQuery.isFetching,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <Button loading={servicesQuery.isFetching} onClick={() => { void servicesQuery.refetch() }}>
             {t('common.refresh')}
@@ -250,7 +310,7 @@ export default function RegistryPage() {
           pageSize: servicesQuery.data?.page.pageSize ?? servicePage.page.pageSize,
           total: servicesQuery.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: servicePage.onTableChange,
         }}
         footer={servicesQuery.data ? t('common.total', { total: servicesQuery.data.page.total }) : undefined}
@@ -283,7 +343,7 @@ export default function RegistryPage() {
                 ?? instancePage.page.pageSize,
               total: instancesQuery.data?.page.total ?? 0,
               showSizeChanger: true,
-              pageSizeOptions: [10, 20, 50],
+              pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
               showTotal: (total) => t('common.total', { total }),
               onChange: instancePage.onTableChange,
             }}

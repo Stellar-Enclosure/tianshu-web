@@ -1,6 +1,9 @@
 import { PermissionButton } from '../permissions/access'
 import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
   WorkspaceList,
+  WorkspaceSearchField,
   WorkspaceTable,
   type WorkspaceTableColumn,
   useEmbeddedWorkbench,
@@ -118,7 +121,7 @@ export default function SiShareApprovalsPage() {
   const [historyStatus, setHistoryStatus] = useState<string>('PROCESSED')
   const [keyword, setKeyword] = useState('')
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
 
   const [reviewModal, setReviewModal] = useState<ReviewModalState>({
     open: false,
@@ -488,51 +491,63 @@ export default function SiShareApprovalsPage() {
         preserveTableOnEmpty
         filters={(
           <Space wrap align="center">
-            <Segmented<ActiveView>
-              data-testid="si-share-view-switch"
-              value={view}
-              onChange={(next) => {
-                setView(next)
-                setPageNo(1)
-              }}
-              options={[
-                { value: 'PENDING', label: t('si.share.tabPending') },
-                { value: 'HISTORY', label: t('si.share.tabHistory') },
-                { value: 'RESOURCES', label: t('si.share.tabResources') },
-              ]}
-            />
-            <Select
-              allowClear
-              placeholder={t('si.share.kindFilter')}
-              style={{ width: 130 }}
-              value={selectedKind}
-              onChange={(v) => {
-                setSelectedKind(v)
-                setPageNo(1)
-              }}
-              options={KIND_OPTIONS}
-            />
-            {view === 'HISTORY' && (
-              <Select
-                style={{ width: 220 }}
-                value={historyStatus}
-                onChange={(v) => {
-                  setHistoryStatus(v)
+            <WorkspaceSearchField label={t('si.share.viewLabel')} className="tianshu-inline-search-field">
+              <Segmented<ActiveView>
+                aria-label={t('si.share.viewLabel')}
+                data-testid="si-share-view-switch"
+                value={view}
+                onChange={(next) => {
+                  setView(next)
                   setPageNo(1)
                 }}
-                options={HISTORY_STATUS_OPTIONS}
+                options={[
+                  { value: 'PENDING', label: t('si.share.tabPending') },
+                  { value: 'HISTORY', label: t('si.share.tabHistory') },
+                  { value: 'RESOURCES', label: t('si.share.tabResources') },
+                ]}
               />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('si.share.kindFilter')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('si.share.kindFilter')}
+                allowClear
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 130 }}
+                value={selectedKind}
+                onChange={(v) => {
+                  setSelectedKind(v)
+                  setPageNo(1)
+                }}
+                options={KIND_OPTIONS}
+              />
+            </WorkspaceSearchField>
+            {view === 'HISTORY' && (
+              <WorkspaceSearchField label={t('si.share.historyStatusLabel')} className="tianshu-inline-search-field">
+                <Select
+                  aria-label={t('si.share.historyStatusLabel')}
+                  style={{ width: 220 }}
+                  value={historyStatus}
+                  onChange={(v) => {
+                    setHistoryStatus(v)
+                    setPageNo(1)
+                  }}
+                  options={HISTORY_STATUS_OPTIONS}
+                />
+              </WorkspaceSearchField>
             )}
-            <Input
-              data-testid="si-share-keyword-input"
-              placeholder={t('si.share.keywordPlaceholder')}
-              style={{ width: 220 }}
-              value={keyword}
-              onChange={(e) => {
-                setKeyword(e.target.value)
-                setPageNo(1)
-              }}
-            />
+            <WorkspaceSearchField label={t('common.keyword')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('common.keyword')}
+                data-testid="si-share-keyword-input"
+                placeholder={t('si.share.keywordPlaceholder')}
+                style={{ width: 220 }}
+                value={keyword}
+                onChange={(e) => {
+                  setKeyword(e.target.value)
+                  setPageNo(1)
+                }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={resetFilters}>{t('si.share.reset')}</Button>
           </Space>
         )}
@@ -582,7 +597,7 @@ export default function SiShareApprovalsPage() {
           pageSize,
           total: activeTotal,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (nextPage, nextSize) => {
             setPageNo(nextSize === pageSize ? nextPage : 1)
             setPageSize(nextSize)

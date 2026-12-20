@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -210,35 +210,55 @@ export default function BindingsPage() {
         ariaLabel={t('title')}
         preserveTableOnEmpty
         search={{
-          items: [
-            <Input
-              key="bizCode"
-              aria-label={t('fields.bizCode')}
-              placeholder={t('fields.bizCode')}
-              value={draft.bizCode}
-              onChange={(event) => setDraft({ ...draft, bizCode: event.target.value })}
-            />,
-            <Input
-              key="namespaceCode"
-              aria-label={t('fields.namespaceCode')}
-              placeholder={t('fields.namespaceCode')}
-              value={draft.namespaceCode}
-              onChange={(event) => setDraft({ ...draft, namespaceCode: event.target.value })}
-            />,
-            <Input
-              key="env"
-              aria-label={t('fields.env')}
-              placeholder={t('fields.env')}
-              value={draft.env}
-              onChange={(event) => setDraft({ ...draft, env: event.target.value })}
-            />,
-            <Input
-              key="appCode"
-              aria-label={t('fields.appCode')}
-              placeholder={t('fields.appCode')}
-              value={draft.appCode}
-              onChange={(event) => setDraft({ ...draft, appCode: event.target.value })}
-            />,
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('fields.bizCode'),
+              control: (
+                <Input
+                  aria-label={t('fields.bizCode')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draft.bizCode}
+                  onChange={(event) => setDraft({ ...draft, bizCode: event.target.value })}
+                />
+              ),
+            },
+            {
+              key: 'namespaceCode',
+              label: t('fields.namespaceCode'),
+              control: (
+                <Input
+                  aria-label={t('fields.namespaceCode')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draft.namespaceCode}
+                  onChange={(event) => setDraft({ ...draft, namespaceCode: event.target.value })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('fields.env'),
+              control: (
+                <Input
+                  aria-label={t('fields.env')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draft.env}
+                  onChange={(event) => setDraft({ ...draft, env: event.target.value })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('fields.appCode'),
+              control: (
+                <Input
+                  aria-label={t('fields.appCode')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draft.appCode}
+                  onChange={(event) => setDraft({ ...draft, appCode: event.target.value })}
+                />
+              ),
+            },
           ],
           onSearch: applyFilter,
           onReset: resetFilter,
@@ -274,7 +294,7 @@ export default function BindingsPage() {
           pageSize: query.data?.page.pageSize ?? pageState.page.pageSize,
           total: query.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={query.data ? t('common.total', { total: query.data.page.total }) : undefined}

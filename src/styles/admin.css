@@ -43,6 +43,15 @@ body,
   width: 100%;
 }
 
+.tianshu-inline-search-field {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.tianshu-inline-search-field .se-tl-search-control {
+  flex: 0 1 auto;
+}
+
 .tianshu-ai-skill-editor {
   display: grid;
   grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);

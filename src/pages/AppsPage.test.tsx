@@ -1,4 +1,4 @@
-import {fireEvent, screen, waitFor} from '@testing-library/react'
+import {fireEvent, screen, waitFor, within} from '@testing-library/react'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {setDdcUnauthorizedHandler} from '../api/client'
 import {renderWithQueryClient} from '../test/renderWithQueryClient'
@@ -33,9 +33,9 @@ const pageRecord = (total = 14) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -71,6 +71,11 @@ describe('AppsPage', () => {
 
     expect(await screen.findByText('订单服务')).toBeInTheDocument()
     expect(screen.getByText('共 14 条')).toBeInTheDocument()
+    const queryRegion = document.querySelector('[data-region="query"]') as HTMLElement
+    expect(within(queryRegion).getByText('业务域')).toBeInTheDocument()
+    expect(within(queryRegion).getByText('关键词')).toBeInTheDocument()
+    expect(queryRegion.querySelectorAll('.se-tl-search-colon')).toHaveLength(2)
+    expect(screen.getByText('50 条/页')).toBeInTheDocument()
 
     fireEvent.change(screen.getByPlaceholderText('appCode / 名称模糊查询'), {
       target: { value: 'orders' },

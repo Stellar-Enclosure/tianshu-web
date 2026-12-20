@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_PAGE_SIZE } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {createDdcTenantQueryKey} from '../query/queryClient'
 import {
   ddcApi,
@@ -110,7 +111,7 @@ export const pageAiResources = (
     kind: query.kind,
     resourceKeyPrefix: query.resourceKeyPrefix,
     pageNo: query.pageNo ?? 1,
-    pageSize: query.pageSize ?? 20,
+    pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })
   return ddcPageApi<DdcAiResourceSummary>(`${AI_RESOURCES_PATH}?${search}`, options)
 }
@@ -158,7 +159,7 @@ export const pageAiVersions = (
   options: RequestOptions = {},
 ): Promise<PageResultRecord<DdcAiVersionSummary>> => {
   requireTenant()
-  const search = queryString({ pageNo: query.pageNo ?? 1, pageSize: query.pageSize ?? 20 })
+  const search = queryString({ pageNo: query.pageNo ?? 1, pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE })
   return ddcPageApi<DdcAiVersionSummary>(`${resourcePath(resourceId)}/versions?${search}`, options)
 }
 
@@ -218,7 +219,7 @@ export const pageAiPublications = (
   const search = queryString({
     requestId: query.requestId,
     pageNo: query.pageNo ?? 1,
-    pageSize: query.pageSize ?? 20,
+    pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })
   return ddcPageApi<DdcAiPublicationResult>(`${resourcePath(resourceId)}/publications?${search}`, options)
 }
@@ -259,7 +260,7 @@ export const pageAiOptimizationRuns = (
   options: RequestOptions = {},
 ): Promise<PageResultRecord<DdcAiOptimizationRunResult>> => {
   requireTenant()
-  const search = queryString({ state: query.state, pageNo: query.pageNo ?? 1, pageSize: query.pageSize ?? 20 })
+  const search = queryString({ state: query.state, pageNo: query.pageNo ?? 1, pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE })
   return ddcPageApi<DdcAiOptimizationRunResult>(`${resourcePath(resourceId)}/optimization-runs?${search}`, options)
 }
 
@@ -287,7 +288,7 @@ export const pageAiUsageFeedback = (
     scoreSource: query.scoreSource,
     maxScore: query.maxScore,
     pageNo: query.pageNo ?? 1,
-    pageSize: query.pageSize ?? 20,
+    pageSize: query.pageSize ?? DEFAULT_WORKSPACE_PAGE_SIZE,
   })
   return ddcPageApi<DdcAiUsageFeedbackResult>(`${resourcePath(resourceId)}/usage-feedback?${search}`, options)
 }

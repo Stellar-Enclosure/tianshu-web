@@ -1,5 +1,5 @@
 import { PermissionButton } from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { defineMessages } from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Input, Select, Space, Tag } from 'antd'
@@ -36,7 +36,7 @@ export default function SiEnvMatrixPage() {
   const [draftKind, setDraftKind] = useState<SiResourceKind>(kind)
   const [draftResourceKey, setDraftResourceKey] = useState(resourceKey)
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
 
   const [dialogState, setDialogState] = useState<{
     open: boolean
@@ -163,28 +163,40 @@ export default function SiEnvMatrixPage() {
       <WorkspaceList
         ariaLabel={t('si.matrix.title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <Select
-              aria-label={t('si.editor.kindLabel')}
-              placeholder={t('si.catalog.kindPlaceholder')}
-              style={{ width: 130 }}
-              value={draftKind}
-              onChange={(v) => setDraftKind(v)}
-              options={[...KIND_OPTIONS]}
-            />
-            <Input
-              aria-label={t('si.editor.resourceKeyLabel')}
-              placeholder={t('si.editor.resourceKeyLabel')}
-              style={{ width: 240 }}
-              value={draftResourceKey}
-              onChange={(e) => setDraftResourceKey(e.target.value)}
-              onPressEnter={applyFilter}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'kind',
+              label: t('si.editor.kindLabel'),
+              control: (
+                <Select
+                  aria-label={t('si.editor.kindLabel')}
+                  placeholder={t('common.selectPlaceholder')}
+                  style={{ width: '100%' }}
+                  value={draftKind}
+                  onChange={(v) => setDraftKind(v)}
+                  options={[...KIND_OPTIONS]}
+                />
+              ),
+            },
+            {
+              key: 'resourceKey',
+              label: t('si.editor.resourceKeyLabel'),
+              control: (
+                <Input
+                  aria-label={t('si.editor.resourceKeyLabel')}
+                  placeholder={t('common.inputPlaceholder')}
+                  value={draftResourceKey}
+                  onChange={(e) => setDraftResourceKey(e.target.value)}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <Button
             disabled={resourceKey.trim() === ''}
@@ -215,7 +227,7 @@ export default function SiEnvMatrixPage() {
           pageSize,
           total: allRows.length,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (next, size) => {
             setPageNo(size === pageSize ? next : 1)
             setPageSize(size)

@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_PAGE_SIZE } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {useDdcPermission} from '../permissions/access'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -254,7 +255,7 @@ export default function AiPromotionDialog({
       const audit = await pageAiPublications(currentTarget.id, {
         requestId: pendingPromotion.requestId,
         pageNo: 1,
-        pageSize: 20,
+        pageSize: DEFAULT_WORKSPACE_PAGE_SIZE,
       })
       const receipt = audit.records.find((record) =>
         record.operation === 'PROMOTE' && record.sourceVersionId === sourceVersion.id)

@@ -88,7 +88,7 @@ const page = (records: DdcAiOptimizationRunResult[]): PageResultRecord<DdcAiOpti
   status: 'SUCCESS',
   message: 'success',
   records,
-  page: { total: records.length, pageNo: 1, pageSize: 10, pages: 1, hasNext: false, hasPrevious: false },
+  page: { total: records.length, pageNo: 1, pageSize: 50, pages: 1, hasNext: false, hasPrevious: false },
   traceId: 'trace',
   timestamp: 1,
 } as PageResultRecord<DdcAiOptimizationRunResult>)
@@ -202,7 +202,7 @@ describe('AiOptimizationPanel', () => {
     fireEvent.click(await screen.findByRole('radio', { name: '失败' }))
 
     await waitFor(() => expect(aiApi.pageAiOptimizationRuns).toHaveBeenLastCalledWith('810001',
-      { state: 'FAILED', pageNo: 1, pageSize: 10 }, expect.anything()))
+      { state: 'FAILED', pageNo: 1, pageSize: 50 }, expect.anything()))
     expect(await screen.findByText('MODEL_TIMEOUT')).toBeInTheDocument()
   })
 })

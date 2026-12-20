@@ -1,5 +1,5 @@
 import {PermissionButton} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -8,7 +8,6 @@ import {
 } from '@tanstack/react-query'
 import {
   App,
-  Button,
   Space,
   Tag,
   Typography,
@@ -20,7 +19,11 @@ import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { AdminPageState as PageState } from '../components/page/AdminPageState'
 import type { DdcCacheCheckRow } from '../api/types'
 import AdminPageHeader from '../components/page/AdminPageHeader'
-import ScopeSelects, { type ScopeValue } from '../components/scope/ScopeSelects'
+import AppSelect from '../components/scope/AppSelect'
+import BizSelect from '../components/scope/BizSelect'
+import EnvSelect from '../components/scope/EnvSelect'
+import NamespaceSelect from '../components/scope/NamespaceSelect'
+import { type ScopeValue } from '../components/scope/ScopeSelects'
 import { usePageState } from '../hooks/usePageState'
 import { buildQuery } from '../lib/query'
 
@@ -168,18 +171,67 @@ export default function CachePage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <ScopeSelects value={draft} onChange={setDraft} />
-            <Button
-              type="primary"
-              loading={checkQuery.isFetching}
-              onClick={check}
-            >
-              {t('actions.check')}
-            </Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'bizCode',
+              label: t('scope.bizLabel'),
+              control: (
+                <BizSelect
+                  value={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.bizLabel')}
+                  onChange={(bizCode) => setDraft({ ...draft, bizCode, namespaceCode: '', env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'namespaceCode',
+              label: t('scope.namespaceLabel'),
+              control: (
+                <NamespaceSelect
+                  value={draft.namespaceCode}
+                  bizCode={draft.bizCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.namespaceLabel')}
+                  onChange={(namespaceCode) => setDraft({ ...draft, namespaceCode, env: '', appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'env',
+              label: t('scope.envLabel'),
+              control: (
+                <EnvSelect
+                  value={draft.env}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.envLabel')}
+                  onChange={(env) => setDraft({ ...draft, env, appCode: '' })}
+                />
+              ),
+            },
+            {
+              key: 'appCode',
+              label: t('scope.appLabel'),
+              control: (
+                <AppSelect
+                  value={draft.appCode}
+                  bizCode={draft.bizCode}
+                  namespaceCode={draft.namespaceCode}
+                  env={draft.env}
+                  placeholder={t('common.selectPlaceholder')}
+                  ariaLabel={t('scope.appLabel')}
+                  onChange={(appCode) => setDraft({ ...draft, appCode })}
+                />
+              ),
+            },
+          ],
+          onSearch: check,
+          loading: checkQuery.isFetching,
+          searchLabel: t('actions.check'),
+        }}
         actions={(
           <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
             <PermissionButton resourceKey="tianshu.button.CachePage.cache"
@@ -237,7 +289,7 @@ export default function CachePage() {
           pageSize: checkQuery.data?.page.pageSize ?? pageState.page.pageSize,
           total: submitted !== null ? (checkQuery.data?.page.total ?? 0) : 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={submitted !== null && checkQuery.data ? t('common.total', { total: checkQuery.data.page.total }) : undefined}

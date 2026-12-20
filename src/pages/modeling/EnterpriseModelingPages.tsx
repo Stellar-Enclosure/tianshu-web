@@ -16,8 +16,11 @@ import {
   message,
 } from 'antd'
 import {
+  DEFAULT_WORKSPACE_PAGE_SIZE,
+  DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
   WorkspaceEllipsisText,
   WorkspaceList,
+  WorkspaceSearchField,
   WorkspaceTable,
   type WorkspaceTableColumn,
 } from '@stellar-enclosure/stellar-enclosure-web-shared'
@@ -106,7 +109,7 @@ function ModelingScaffold<T extends { id: number }>({
         preserveTableOnEmpty
         pageState={{ loading: false, empty: false, error: null }}
         filters={
-          <Space wrap>
+          <Space wrap align="center">
             {showScopeSwitch && (
               <Segmented<ModelingScope>
                 value={scope}
@@ -148,7 +151,7 @@ function ModelingScaffold<T extends { id: number }>({
           total,
           showSizeChanger: true,
           showQuickJumper: true,
-          pageSizeOptions: [10, 20, 50, 100],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: onPageChange,
         }}
         footer={t('pager.total', { total })}
@@ -175,7 +178,7 @@ export function CurrenciesPage() {
   const [scope, setScope] = useState<ModelingScope>('TENANT')
   const [filters, setFilters] = useState({ code: '', name: '', status: '' })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<CurrencyItem | null>(null)
   const [form] = Form.useForm()
@@ -281,28 +284,37 @@ export function CurrenciesPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Input
-              placeholder={t('filter.code')}
-              style={{ width: 130 }}
-              value={filters.code}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.name')}
-              style={{ width: 150 }}
-              value={filters.name}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.status')}
-              style={{ width: 120 }}
-              value={filters.status || undefined}
-              allowClear
-              options={statusOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, status: v ?? '' })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.code')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.code')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 130 }}
+                value={filters.code}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.name')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.name')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 150 }}
+                value={filters.name}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.statusLabel')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.statusLabel')}
+                placeholder={t('filter.status')}
+                style={{ width: 120 }}
+                value={filters.status || undefined}
+                allowClear
+                options={statusOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, status: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ code: '', name: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -319,7 +331,7 @@ export function CurrenciesPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'currencies'] })}
       />
       <Modal
@@ -377,7 +389,7 @@ export function ExchangeRatesPage() {
   const [scope, setScope] = useState<ModelingScope>('TENANT')
   const [filters, setFilters] = useState({ countryCode: '', rateType: '', sourceCurrency: '', targetCurrency: '', status: '' })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<ExchangeRateItem | null>(null)
   const [form] = Form.useForm()
@@ -485,38 +497,50 @@ export function ExchangeRatesPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Select
-              placeholder={t('filter.country')}
-              style={{ width: 160 }}
-              value={filters.countryCode || undefined}
-              allowClear
-              options={countryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.rateType')}
-              style={{ width: 130 }}
-              value={filters.rateType || undefined}
-              allowClear
-              options={rateTypeOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, rateType: v ?? '' })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.sourceCurrency')}
-              style={{ width: 135 }}
-              value={filters.sourceCurrency || undefined}
-              allowClear
-              options={currencyOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, sourceCurrency: v ?? '' })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.targetCurrency')}
-              style={{ width: 135 }}
-              value={filters.targetCurrency || undefined}
-              allowClear
-              options={currencyOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, targetCurrency: v ?? '' })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.country')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.country')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 160 }}
+                value={filters.countryCode || undefined}
+                allowClear
+                options={countryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.rateType')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.rateType')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 130 }}
+                value={filters.rateType || undefined}
+                allowClear
+                options={rateTypeOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, rateType: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.sourceCurrency')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.sourceCurrency')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 135 }}
+                value={filters.sourceCurrency || undefined}
+                allowClear
+                options={currencyOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, sourceCurrency: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.targetCurrency')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.targetCurrency')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 135 }}
+                value={filters.targetCurrency || undefined}
+                allowClear
+                options={currencyOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, targetCurrency: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ countryCode: '', rateType: '', sourceCurrency: '', targetCurrency: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -533,7 +557,7 @@ export function ExchangeRatesPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'exchange-rates'] })}
       />
       <Modal
@@ -591,7 +615,7 @@ export function FunctionTypesPage() {
   const [scope, setScope] = useState<ModelingScope>('TENANT')
   const [filters, setFilters] = useState({ countryCode: '', code: '', name: '', status: '' })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<OrgFunctionTypeItem | null>(null)
   const [form] = Form.useForm()
@@ -693,28 +717,37 @@ export function FunctionTypesPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Select
-              placeholder={t('filter.country')}
-              style={{ width: 160 }}
-              value={filters.countryCode || undefined}
-              allowClear
-              options={countryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.code')}
-              style={{ width: 140 }}
-              value={filters.code}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.name')}
-              style={{ width: 150 }}
-              value={filters.name}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.country')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.country')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 160 }}
+                value={filters.countryCode || undefined}
+                allowClear
+                options={countryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.code')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.code')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 140 }}
+                value={filters.code}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.name')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.name')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 150 }}
+                value={filters.name}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ countryCode: '', code: '', name: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -731,7 +764,7 @@ export function FunctionTypesPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'function-types'] })}
       />
       <Modal
@@ -785,7 +818,7 @@ export function AdminRegionsPage() {
     status: '',
   })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<AdminRegionItem | null>(null)
   const [form] = Form.useForm()
@@ -895,36 +928,48 @@ export function AdminRegionsPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Select
-              placeholder={t('filter.country')}
-              style={{ width: 160 }}
-              value={filters.countryCode || undefined}
-              allowClear
-              options={countryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.level')}
-              style={{ width: 130 }}
-              value={filters.levelNo}
-              allowClear
-              options={levelOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, levelNo: v })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.code')}
-              style={{ width: 130 }}
-              value={filters.code}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.name')}
-              style={{ width: 140 }}
-              value={filters.name}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.country')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.country')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 160 }}
+                value={filters.countryCode || undefined}
+                allowClear
+                options={countryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.level')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.level')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 130 }}
+                value={filters.levelNo}
+                allowClear
+                options={levelOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, levelNo: v })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.code')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.code')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 130 }}
+                value={filters.code}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.name')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.name')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 140 }}
+                value={filters.name}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ countryCode: '', code: '', name: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -941,7 +986,7 @@ export function AdminRegionsPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'admin-regions'] })}
       />
       <Modal
@@ -1003,7 +1048,7 @@ export function TaxIdTypesPage() {
   const [scope, setScope] = useState<ModelingScope>('TENANT')
   const [filters, setFilters] = useState({ countryCode: '', idCategory: '', code: '', name: '', status: '' })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<TaxIdTypeItem | null>(null)
   const [form] = Form.useForm()
@@ -1108,36 +1153,48 @@ export function TaxIdTypesPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Select
-              placeholder={t('filter.country')}
-              style={{ width: 160 }}
-              value={filters.countryCode || undefined}
-              allowClear
-              options={countryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
-            />
-            <Select
-              placeholder={t('filter.category')}
-              style={{ width: 150 }}
-              value={filters.idCategory || undefined}
-              allowClear
-              options={categoryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, idCategory: v ?? '' })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.code')}
-              style={{ width: 130 }}
-              value={filters.code}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.name')}
-              style={{ width: 150 }}
-              value={filters.name}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.country')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.country')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 160 }}
+                value={filters.countryCode || undefined}
+                allowClear
+                options={countryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.category')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.category')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 150 }}
+                value={filters.idCategory || undefined}
+                allowClear
+                options={categoryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, idCategory: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.code')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.code')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 130 }}
+                value={filters.code}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.name')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.name')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 150 }}
+                value={filters.name}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ countryCode: '', idCategory: '', code: '', name: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -1154,7 +1211,7 @@ export function TaxIdTypesPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'tax-id-types'] })}
       />
       <Modal
@@ -1212,7 +1269,7 @@ export function IndustriesPage() {
   const [scope, setScope] = useState<ModelingScope>('TENANT')
   const [filters, setFilters] = useState({ countryCode: '', standardName: '', code: '', name: '', status: '' })
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<IndustryItem | null>(null)
   const [form] = Form.useForm()
@@ -1323,35 +1380,47 @@ export function IndustriesPage() {
         showScopeSwitch={Boolean(superAdmin)}
         filters={
           <>
-            <Select
-              placeholder={t('filter.country')}
-              style={{ width: 160 }}
-              value={filters.countryCode || undefined}
-              allowClear
-              options={countryOptions}
-              onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.standard')}
-              style={{ width: 140 }}
-              value={filters.standardName}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, standardName: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.code')}
-              style={{ width: 120 }}
-              value={filters.code}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
-            />
-            <Input
-              placeholder={t('filter.name')}
-              style={{ width: 150 }}
-              value={filters.name}
-              allowClear
-              onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
-            />
+            <WorkspaceSearchField label={t('filter.country')} className="tianshu-inline-search-field">
+              <Select
+                aria-label={t('filter.country')}
+                placeholder={t('common.selectPlaceholder')}
+                style={{ width: 160 }}
+                value={filters.countryCode || undefined}
+                allowClear
+                options={countryOptions}
+                onChange={(v) => { setFilters((f) => ({ ...f, countryCode: v ?? '' })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.standard')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.standard')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 140 }}
+                value={filters.standardName}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, standardName: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.code')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.code')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 120 }}
+                value={filters.code}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, code: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
+            <WorkspaceSearchField label={t('filter.name')} className="tianshu-inline-search-field">
+              <Input
+                aria-label={t('filter.name')}
+                placeholder={t('common.inputPlaceholder')}
+                style={{ width: 150 }}
+                value={filters.name}
+                allowClear
+                onChange={(e) => { setFilters((f) => ({ ...f, name: e.target.value })); setPageNo(1) }}
+              />
+            </WorkspaceSearchField>
             <Button onClick={() => { setFilters({ countryCode: '', standardName: '', code: '', name: '', status: '' }); setPageNo(1) }}>
               {t('action.reset')}
             </Button>
@@ -1368,7 +1437,7 @@ export function IndustriesPage() {
         loading={listQ.isPending}
         pageNo={pageNo}
         pageSize={pageSize}
-        onPageChange={(p, s) => { setPageNo(p); setPageSize(s) }}
+        onPageChange={(p, s) => { setPageNo(s === pageSize ? p : 1); setPageSize(s) }}
         onSynced={() => void qc.invalidateQueries({ queryKey: ['ts', 'modeling', 'industries'] })}
       />
       <Modal

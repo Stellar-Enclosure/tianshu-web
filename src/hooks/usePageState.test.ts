@@ -6,13 +6,15 @@ describe('usePageState', () => {
   it('resets page number when filters or page size change', () => {
     const { result } = renderHook(() => usePageState())
 
-    act(() => result.current.onTableChange(3, 10))
-    expect(result.current.page).toEqual({ pageNo: 3, pageSize: 10 })
+    expect(result.current.page).toEqual({ pageNo: 1, pageSize: 50, revision: 0 })
+
+    act(() => result.current.onTableChange(3, 50))
+    expect(result.current.page).toEqual({ pageNo: 3, pageSize: 50, revision: 0 })
 
     act(() => result.current.resetPage())
-    expect(result.current.page).toEqual({ pageNo: 1, pageSize: 10 })
+    expect(result.current.page).toEqual({ pageNo: 1, pageSize: 50, revision: 1 })
 
-    act(() => result.current.onTableChange(2, 20))
-    expect(result.current.page).toEqual({ pageNo: 1, pageSize: 20 })
+    act(() => result.current.onTableChange(2, 100))
+    expect(result.current.page).toEqual({ pageNo: 1, pageSize: 100, revision: 1 })
   })
 })

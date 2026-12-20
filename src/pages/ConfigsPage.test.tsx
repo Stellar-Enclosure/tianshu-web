@@ -29,9 +29,9 @@ const pageRecord = <T,>(records: T[], total: number) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -76,10 +76,10 @@ const mockConfigEndpoints = (): void => {
     const endpoint = new URL(String(input))
     const url = endpoint.pathname + endpoint.search
     if (url.includes('/configs/cfg-1/versions/page')) {
-      return Promise.resolve(jsonResponse(pageRecord([versionRow], 11)))
+      return Promise.resolve(jsonResponse(pageRecord([versionRow], 51)))
     }
     if (url.includes('/configs/page')) {
-      return Promise.resolve(jsonResponse(pageRecord([configRow], 13)))
+      return Promise.resolve(jsonResponse(pageRecord([configRow], 53)))
     }
     if (url.includes('/bizs') || url.includes('/namespaces')
         || url.includes('/envs') || url.includes('/apps')) {
@@ -114,10 +114,10 @@ describe('ConfigsPage', () => {
     expect(await screen.findByText('业务配置')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', {name: '业务域 / 环境 / 应用'})).toBeInTheDocument()
     expect(screen.getByText('pay-biz / dev / orders')).toBeInTheDocument()
-    expect(screen.getByText('共 13 条')).toBeInTheDocument()
+    expect(screen.getByText('共 53 条')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/api/v1/tianshu/configs/page?includeDeleted=false&pageNo=1&pageSize=10',
+        '/api/v1/tianshu/configs/page?includeDeleted=false&pageNo=1&pageSize=50',
       ),
       expect.anything(),
     )
@@ -129,12 +129,12 @@ describe('ConfigsPage', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/api/v1/tianshu/configs/cfg-1/versions/page?pageNo=1&pageSize=10',
+        '/api/v1/tianshu/configs/cfg-1/versions/page?pageNo=1&pageSize=50',
       ),
       expect.anything(),
     ))
     expect(await screen.findByText('enable feature')).toBeInTheDocument()
-    expect(screen.getByText('共 11 条')).toBeInTheDocument()
+    expect(screen.getByText('共 51 条')).toBeInTheDocument()
   })
 
   it('publishes only after the Ant Design confirmation', async () => {
@@ -244,7 +244,7 @@ describe('ConfigsPage', () => {
     // Navigate to page 2, switch out to another internal page, then return to page 2
     fireEvent.click(screen.getByRole('button', { name: '第 2 页' }))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-      expect.stringContaining('/configs/page?includeDeleted=false&pageNo=2&pageSize=10'),
+      expect.stringContaining('/configs/page?includeDeleted=false&pageNo=2&pageSize=50'),
       expect.anything(),
     ))
 

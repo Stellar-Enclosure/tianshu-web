@@ -29,9 +29,9 @@ const pageRecord = (total = 12) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -123,7 +123,7 @@ describe('PublishTasksPage', () => {
     expect(screen.getByText('共 12 条')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/api/v1/tianshu/publish-tasks/page?pageNo=1&pageSize=10',
+        '/api/v1/tianshu/publish-tasks/page?pageNo=1&pageSize=50',
       ),
       expect.anything(),
     )
@@ -290,7 +290,7 @@ describe('PublishTasksPage', () => {
 
     // Deep-linked changeId opens detail modal via existing detail API without searching full list
     expect(await screen.findByText('deep link failure')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Change ID')).toHaveValue('change-deep')
+    expect(screen.getByRole('textbox', { name: 'Change ID' })).toHaveValue('change-deep')
 
     // Activate tab via present(show), edit draft filter and scroll position, then suspend
     await act(async () => {
@@ -302,7 +302,7 @@ describe('PublishTasksPage', () => {
         signal: new AbortController().signal,
       })
     })
-    fireEvent.change(screen.getByPlaceholderText('Change ID'), { target: { value: 'draft-id-only' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Change ID' }), { target: { value: 'draft-id-only' } })
     const callsWhileActive = pageCalls
     expect(detailCalls).toBe(1)
 
@@ -323,7 +323,7 @@ describe('PublishTasksPage', () => {
     view.rerender(ui(false))
     view.rerender(ui(true))
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('Change ID')).toHaveValue('draft-id-only')
+      expect(screen.getByRole('textbox', { name: 'Change ID' })).toHaveValue('draft-id-only')
     })
   })
 })

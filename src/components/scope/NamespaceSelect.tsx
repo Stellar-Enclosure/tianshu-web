@@ -8,6 +8,7 @@ type Props = {
   bizCode?: string
   disabled?: boolean
   placeholder?: string
+  ariaLabel?: string
 }
 
 const filterOption: SelectProps['filterOption'] = (input, option) => {
@@ -17,7 +18,7 @@ const filterOption: SelectProps['filterOption'] = (input, option) => {
     || String(option?.label ?? '').toLowerCase().includes(needle)
 }
 
-export default function NamespaceSelect({ value, onChange, bizCode = '', disabled, placeholder }: Props) {
+export default function NamespaceSelect({ value, onChange, bizCode = '', disabled, placeholder, ariaLabel }: Props) {
   const {t} = usePageMessages('common')
   const query = useScopeOption(withParams(
     '/api/v1/tianshu/namespaces',
@@ -26,6 +27,7 @@ export default function NamespaceSelect({ value, onChange, bizCode = '', disable
   const namespaces = query.data ?? []
   return (
     <Select<string>
+      aria-label={ariaLabel}
       allowClear
       showSearch
       value={value || undefined}

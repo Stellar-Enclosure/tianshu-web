@@ -1,5 +1,5 @@
 import { PermissionButton } from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceSearchField, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { defineMessages } from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Drawer, Input, Select, Space, Tag, Typography } from 'antd'
@@ -47,7 +47,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
   const [semanticQuery, setSemanticQuery] = useState('')
   const [semanticResult, setSemanticResult] = useState<SiSemanticSearchResult | null>(null)
   const [pageNo, setPageNo] = useState(1)
-  const [pageSize, setPageSize] = useState(20)
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_WORKSPACE_PAGE_SIZE)
   const [matrixTarget, setMatrixTarget] = useState<SiResourceItem | null>(null)
   const [dialogState, setDialogState] = useState<{
     open: boolean
@@ -299,68 +299,92 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
         filters={(
           <Space orientation="vertical" size={8} style={{ width: '100%' }}>
             <Space wrap>
-              <span style={{ width: 180, display: 'inline-block' }}>
-                <BizSelect
-                  value={bizCode}
-                  onChange={(next) => { setBizCode(next); setAppCode(''); setPageNo(1) }}
-                />
-              </span>
-              <span style={{ width: 190, display: 'inline-block' }}>
-                <AppSelect
-                  value={appCode}
-                  bizCode={bizCode}
-                  onChange={(next) => { setAppCode(next); setPageNo(1) }}
-                />
-              </span>
-              <span style={{ width: 170, display: 'inline-block' }}>
-                <EnvSelect
-                  value={envCode ?? ''}
-                  onChange={(next) => { setEnvCode(next || undefined); setPageNo(1) }}
-                />
-              </span>
+              <WorkspaceSearchField label={t('scope.bizLabel')} className="tianshu-inline-search-field">
+                <span style={{ width: 180, display: 'inline-block' }}>
+                  <BizSelect
+                    value={bizCode}
+                    placeholder={t('common.selectPlaceholder')}
+                    ariaLabel={t('scope.bizLabel')}
+                    onChange={(next) => { setBizCode(next); setAppCode(''); setPageNo(1) }}
+                  />
+                </span>
+              </WorkspaceSearchField>
+              <WorkspaceSearchField label={t('scope.appLabel')} className="tianshu-inline-search-field">
+                <span style={{ width: 190, display: 'inline-block' }}>
+                  <AppSelect
+                    value={appCode}
+                    bizCode={bizCode}
+                    placeholder={t('common.selectPlaceholder')}
+                    ariaLabel={t('scope.appLabel')}
+                    onChange={(next) => { setAppCode(next); setPageNo(1) }}
+                  />
+                </span>
+              </WorkspaceSearchField>
+              <WorkspaceSearchField label={t('scope.envLabel')} className="tianshu-inline-search-field">
+                <span style={{ width: 170, display: 'inline-block' }}>
+                  <EnvSelect
+                    value={envCode ?? ''}
+                    placeholder={t('common.selectPlaceholder')}
+                    ariaLabel={t('scope.envLabel')}
+                    onChange={(next) => { setEnvCode(next || undefined); setPageNo(1) }}
+                  />
+                </span>
+              </WorkspaceSearchField>
               {!fixedKind && (
-                <Select
-                  allowClear
-                  placeholder={t('si.catalog.kindPlaceholder')}
-                  style={{ width: 130 }}
-                  value={selectedKind}
-                  onChange={(v) => { setSelectedKind(v); setPageNo(1) }}
-                  options={KIND_OPTIONS}
-                />
+                <WorkspaceSearchField label={t('si.editor.kindLabel')} className="tianshu-inline-search-field">
+                  <Select
+                    aria-label={t('si.editor.kindLabel')}
+                    allowClear
+                    placeholder={t('common.selectPlaceholder')}
+                    style={{ width: 130 }}
+                    value={selectedKind}
+                    onChange={(v) => { setSelectedKind(v); setPageNo(1) }}
+                    options={KIND_OPTIONS}
+                  />
+                </WorkspaceSearchField>
               )}
-              <Select
-                allowClear
-                placeholder={t('common.status')}
-                style={{ width: 140 }}
-                value={lifecycleStatus}
-                onChange={(v) => { setLifecycleStatus(v); setPageNo(1) }}
-                options={STATUS_OPTIONS}
-              />
-              <Input
-                placeholder={t('si.catalog.keywordFilterPlaceholder')}
-                style={{ width: 220 }}
-                value={keyword}
-                onChange={(e) => { setKeyword(e.target.value); setPageNo(1) }}
-              />
+              <WorkspaceSearchField label={t('common.status')} className="tianshu-inline-search-field">
+                <Select
+                  aria-label={t('common.status')}
+                  allowClear
+                  placeholder={t('common.selectPlaceholder')}
+                  style={{ width: 140 }}
+                  value={lifecycleStatus}
+                  onChange={(v) => { setLifecycleStatus(v); setPageNo(1) }}
+                  options={STATUS_OPTIONS}
+                />
+              </WorkspaceSearchField>
+              <WorkspaceSearchField label={t('common.keyword')} className="tianshu-inline-search-field">
+                <Input
+                  aria-label={t('common.keyword')}
+                  placeholder={t('si.catalog.keywordFilterPlaceholder')}
+                  style={{ width: 220 }}
+                  value={keyword}
+                  onChange={(e) => { setKeyword(e.target.value); setPageNo(1) }}
+                />
+              </WorkspaceSearchField>
               <Button onClick={resetFilters}>{t('common.reset')}</Button>
             </Space>
-            <Space.Compact style={{ width: '100%' }}>
-              <Input
-                data-testid="si-semantic-query-input"
-                placeholder={t('si.catalog.searchPlaceholder')}
-                value={semanticQuery}
-                onChange={(e) => setSemanticQuery(e.target.value)}
-                onPressEnter={() => semanticQuery.trim() && semanticMutation.mutate(semanticQuery.trim())}
-              />
-              <Button
-                type="primary"
-                data-testid="si-semantic-search-btn"
-                loading={semanticMutation.isPending}
-                onClick={() => semanticQuery.trim() && semanticMutation.mutate(semanticQuery.trim())}
-              >
-                {t('si.catalog.semanticSearchBtn')}
-              </Button>
-            </Space.Compact>
+            <WorkspaceSearchField label={t('si.catalog.semanticQueryLabel')}>
+              <Space.Compact style={{ width: '100%' }}>
+                <Input
+                  aria-label={t('si.catalog.semanticQueryLabel')}
+                  data-testid="si-semantic-query-input"
+                  placeholder={t('si.catalog.searchPlaceholder')}
+                  value={semanticQuery}
+                  onChange={(e) => setSemanticQuery(e.target.value)}
+                  onPressEnter={() => semanticQuery.trim() && semanticMutation.mutate(semanticQuery.trim())}
+                />
+                <Button
+                  type="primary"
+                  data-testid="si-semantic-search-btn"
+                  loading={semanticMutation.isPending}
+                  onClick={() => semanticQuery.trim() && semanticMutation.mutate(semanticQuery.trim())}
+                >
+                  {t('si.catalog.semanticSearchBtn')}
+                </Button>
+              </Space.Compact>
+            </WorkspaceSearchField>
           </Space>
         )}
         actions={(
@@ -439,7 +463,7 @@ export default function SiCatalogPage({ fixedKind }: Props = {}) {
           pageSize,
           total: catalogQuery.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: (nextPage, nextSize) => {
             setPageNo(nextSize === pageSize ? nextPage : 1)
             setPageSize(nextSize)

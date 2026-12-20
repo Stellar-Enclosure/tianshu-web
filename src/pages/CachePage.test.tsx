@@ -28,9 +28,9 @@ const pageRecord = {
     matched: true,
   }],
   page: {
-    total: 12,
+    total: 52,
     pageNo: 1,
-    pageSize: 10,
+    pageSize: 50,
     pages: 2,
     hasNext: true,
     hasPrevious: false,
@@ -44,7 +44,9 @@ const jsonResponse = (body: unknown) => new Response(
   { status: 200, headers: { 'Content-Type': 'application/json' } },
 )
 
-const chooseScopeValue = (input: HTMLElement, value: string) => {
+const chooseScopeValue = async (input: HTMLElement, value: string, optionText: RegExp) => {
+  fireEvent.mouseDown(input)
+  await screen.findAllByText(optionText)
   fireEvent.change(input, { target: { value } })
   fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', keyCode: 13 })
 }
@@ -61,27 +63,33 @@ describe('CachePage', () => {
       if (url.includes('/cache/rebuild') && init?.method === 'POST') {
         return Promise.resolve(jsonResponse(record(1)))
       }
+      if (url.includes('/bizs')) return Promise.resolve(jsonResponse(record([{ bizCode: 'infra', bizName: '基础设施' }])))
+      if (url.includes('/namespaces')) return Promise.resolve(jsonResponse(record([{ namespaceCode: 'default', namespace: '默认' }])))
+      if (url.includes('/envs')) return Promise.resolve(jsonResponse(record([{ envCode: 'prod', description: '生产' }])))
+      if (url.includes('/apps')) return Promise.resolve(jsonResponse(record([{ appCode: 'yuheng', appName: '玉衡' }])))
       return Promise.resolve(jsonResponse(record([])))
     }))
   })
 
   it('pages checks, summarizes the current page, and confirms rebuild', async () => {
     renderWithQueryClient(<CachePage />)
-    const [bizInput, namespaceInput, envInput, appInput] =
-      screen.getAllByRole('combobox')
-    chooseScopeValue(bizInput, 'infra')
-    chooseScopeValue(namespaceInput, 'default')
-    chooseScopeValue(envInput, 'prod')
-    chooseScopeValue(appInput, 'yuheng')
+    const [bizInput, namespaceInput, envInput, appInput] = Array.from(
+      document.querySelectorAll('[data-region="query"] input.ant-select-input'),
+    ) as HTMLElement[]
+    await waitFor(() => expect(bizInput).toBeDefined())
+    await chooseScopeValue(bizInput, 'infra', /infra/)
+    await chooseScopeValue(namespaceInput, 'default', /default/)
+    await chooseScopeValue(envInput, 'prod', /prod/)
+    await chooseScopeValue(appInput, 'yuheng', /yuheng/)
 
     fireEvent.click(screen.getByRole('button', { name: /检\s*查\s*缓\s*存/ }))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       expect.stringMatching(
-        /\/api\/v1\/tianshu\/cache\/check\/page\?.*bizCode=infra.*env=prod.*appCode=yuheng.*pageNo=1.*pageSize=10/,
+        /\/api\/v1\/tianshu\/cache\/check\/page\?.*bizCode=infra.*env=prod.*appCode=yuheng.*pageNo=1.*pageSize=50/,
       ),
       expect.anything(),
     ))
-    expect(await screen.findByText('共 12 条')).toBeInTheDocument()
+    expect(await screen.findByText('共 52 条')).toBeInTheDocument()
     expect(screen.getByText('本页一致')).toBeInTheDocument()
     expect(screen.getByText('本页不一致')).toBeInTheDocument()
 

@@ -23,9 +23,9 @@ const pageRecord = <T,>(records: T[], total: number) => ({
   page: {
     total,
     pageNo: 1,
-    pageSize: 10,
-    pages: Math.ceil(total / 10),
-    hasNext: total > 10,
+    pageSize: 50,
+    pages: Math.ceil(total / 50),
+    hasNext: total > 50,
     hasPrevious: false,
   },
   traceId: 't',
@@ -90,7 +90,7 @@ describe('RegistryPage', () => {
     expect(screen.getByText('共 12 条')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining(
-        '/api/v1/tianshu/registry/services/page?pageNo=1&pageSize=10',
+        '/api/v1/tianshu/registry/services/page?pageNo=1&pageSize=50',
       ),
       expect.anything(),
     )
@@ -100,7 +100,7 @@ describe('RegistryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /查\s*看\s*实\s*例/ }))
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       expect.stringMatching(
-        /registry\/instances\/page\?.*bizCode=pay-biz.*env=dev.*appCode=orders.*serviceName=orders\.OrderService.*bindingId=service-order-http.*pageNo=1.*pageSize=10/,
+        /registry\/instances\/page\?.*bizCode=pay-biz.*env=dev.*appCode=orders.*serviceName=orders\.OrderService.*bindingId=service-order-http.*pageNo=1.*pageSize=50/,
       ),
       expect.anything(),
     ))

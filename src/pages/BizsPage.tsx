@@ -1,6 +1,6 @@
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
-import { WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceList, WorkspaceTable, type WorkspaceTableColumn, useEmbeddedWorkbench } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {
   keepPreviousData,
   useMutation,
@@ -9,7 +9,6 @@ import {
 } from '@tanstack/react-query'
 import {
   App,
-  Button,
   Form,
   Input,
   Modal,
@@ -229,19 +228,26 @@ export default function BizsPage() {
       <WorkspaceList
         ariaLabel={t('title')}
         preserveTableOnEmpty
-        filters={(
-          <Space wrap>
-            <Input
-              placeholder={t('filters.keyword')}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onPressEnter={applyFilter}
-              style={{ width: 220 }}
-            />
-            <Button type="primary" onClick={applyFilter}>{t('common.search')}</Button>
-            <Button onClick={resetFilter}>{t('common.reset')}</Button>
-          </Space>
-        )}
+        search={{
+          fields: [
+            {
+              key: 'keyword',
+              label: t('common.keyword'),
+              control: (
+                <Input
+                  aria-label={t('common.keyword')}
+                  placeholder={t('filters.keyword')}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+              ),
+            },
+          ],
+          onSearch: applyFilter,
+          onReset: resetFilter,
+          searchLabel: t('common.search'),
+          resetLabel: t('common.reset'),
+        }}
         actions={(
           <PermissionButton resourceKey="tianshu.button.BizsPage.write" type="primary" onClick={openCreate}>
             {t('actions.create')}
@@ -270,7 +276,7 @@ export default function BizsPage() {
           pageSize: query.data?.page.pageSize ?? pageState.page.pageSize,
           total: query.data?.page.total ?? 0,
           showSizeChanger: true,
-          pageSizeOptions: [10, 20, 50],
+          pageSizeOptions: DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS,
           onChange: pageState.onTableChange,
         }}
         footer={query.data ? t('common.total', { total: query.data.page.total }) : undefined}

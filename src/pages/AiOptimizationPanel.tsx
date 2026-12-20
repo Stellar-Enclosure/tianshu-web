@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_PAGE_SIZE, DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS, WorkspaceSearchField } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {useDdcWritable} from '../permissions/FieldCatalog'
 import {PermissionButton, useDdcPermission} from '../permissions/access'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -45,7 +46,7 @@ type Props = {
 }
 
 const TERMINAL_STATES: readonly DdcAiRunState[] = ['SUCCEEDED', 'FAILED', 'SKIPPED']
-const RUN_PAGE_SIZE = 10
+const RUN_PAGE_SIZE = DEFAULT_WORKSPACE_PAGE_SIZE
 const ALIAS_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
 const DURATION_PATTERN = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/
 
@@ -133,6 +134,7 @@ export default function AiOptimizationPanel({ resourceId }: Props) {
   const [triggeredRunId, setTriggeredRunId] = useState<string | null>(null)
   const [runStateFilter, setRunStateFilter] = useState<DdcAiRunState | 'ALL'>('ALL')
   const [runPageNo, setRunPageNo] = useState(1)
+  const [runPageSize, setRunPageSize] = useState<number>(RUN_PAGE_SIZE)
 
   const policyKey = ddcAiQueryKeys.optimizationPolicy(resourceId)
   const policyQuery = useQuery({
@@ -143,8 +145,8 @@ export default function AiOptimizationPanel({ resourceId }: Props) {
   const runParams = useMemo(() => ({
     state: runStateFilter === 'ALL' ? undefined : runStateFilter,
     pageNo: runPageNo,
-    pageSize: RUN_PAGE_SIZE,
-  }), [runStateFilter, runPageNo])
+    pageSize: runPageSize,
+  }), [runStateFilter, runPageNo, runPageSize])
   const runsQuery = useQuery({
     queryKey: ddcAiQueryKeys.optimizationRuns(resourceId, runParams),
     queryFn: ({ signal }) => pageAiOptimizationRuns(resourceId, runParams, { signal }),
@@ -336,16 +338,19 @@ export default function AiOptimizationPanel({ resourceId }: Props) {
 
       <Card title={t('optimization.runs')}>
         <Space orientation="vertical" style={{ width: '100%' }}>
-          <Radio.Group
-            optionType="button"
-            value={runStateFilter}
-            onChange={(event) => { setRunStateFilter(event.target.value); setRunPageNo(1) }}
-            options={[
-              { label: t('optimization.all'), value: 'ALL' },
-              ...(['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED'] as const)
-                .map((state) => ({ label: t(RUN_STATE_LABELS[state]), value: state })),
-            ]}
-          />
+          <WorkspaceSearchField label={t('common.status')} className="tianshu-inline-search-field">
+            <Radio.Group
+              aria-label={t('common.status')}
+              optionType="button"
+              value={runStateFilter}
+              onChange={(event) => { setRunStateFilter(event.target.value); setRunPageNo(1) }}
+              options={[
+                { label: t('optimization.all'), value: 'ALL' },
+                ...(['PENDING', 'RUNNING', 'SUCCEEDED', 'FAILED', 'SKIPPED'] as const)
+                  .map((state) => ({ label: t(RUN_STATE_LABELS[state]), value: state })),
+              ]}
+            />
+          </WorkspaceSearchField>
           <Table<DdcAiOptimizationRunResult>
             rowKey="id"
             size="small"
@@ -354,9 +359,14 @@ export default function AiOptimizationPanel({ resourceId }: Props) {
             dataSource={runsQuery.data?.records ?? []}
             pagination={{
               current: runPageNo,
-              pageSize: RUN_PAGE_SIZE,
+              pageSize: runPageSize,
               total: runsQuery.data?.page.total ?? 0,
-              onChange: setRunPageNo,
+              showSizeChanger: true,
+              pageSizeOptions: [...DEFAULT_WORKSPACE_PAGE_SIZE_OPTIONS],
+              onChange: (nextPage, nextSize) => {
+                setRunPageNo(nextSize === runPageSize ? nextPage : 1)
+                setRunPageSize(nextSize)
+              },
             }}
           />
         </Space>
