@@ -5,6 +5,7 @@ import type {PublicOAuthIdentity} from '@stellar-enclosure/stellar-enclosure-web
 import {isPermissionSnapshot, snapshotContext, type PermissionSnapshot, type PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
+import {allowsTianquanResource, isTianquanSnapshot} from '../permissions/tianquan'
 import {gatewayAuth} from './gatewayAuth'
 import {ensureTianquanAccessToken, TIANQUAN_SESSION_ISSUER} from './tianquanSession'
 import {
@@ -53,28 +54,6 @@ type AuthContextValue = {
   refreshAuthorization: () => void
 }
 
-const TIANQUAN_FALLBACK_PERMS = [
-  'TIANSHU_READ',
-  'TIANSHU_WRITE',
-  'TIANSHU_PUBLISH',
-  'TIANSHU_CACHE',
-  'TIANSHU_OPERATION_LOG_READ',
-  'TIANSHU_OPERATION_LOG_DETAIL',
-  'TIANSHU_AI_READ',
-  'TIANSHU_AI_WRITE',
-  'TIANSHU_AI_PUBLISH',
-  'TIANSHU_NAMESPACE_TEMPLATE_SYSTEM',
-  'TIANSHU_NAMESPACE_TEMPLATE_PERSONAL',
-  'TIANSHU_NAMESPACE_EXPORT',
-  'TIANSHU_SI_READ',
-  'TIANSHU_SI_WRITE',
-  'TIANSHU_SI_PUBLISH',
-  'TIANSHU_SI_PROMOTE',
-  'TIANSHU_SI_ARCHIVE',
-  'TIANSHU_SI_BINDING_WRITE',
-  'TIANSHU_SI_INDEX_MANAGE',
-] as const
-
 async function loadTianquanSessionAuthorization(
   signal?: AbortSignal,
 ): Promise<{ auth: TianshuAuthorization; superAdmin: boolean } | null> {
@@ -102,6 +81,28 @@ async function loadTianquanSessionAuthorization(
   if (!canEnterTianshu) return null
   const tenantId = String(me.tenantId)
   const subject = (me.realName || me.username || 'user').trim().slice(0, 256) || 'user'
+  let permissionCodes: string[] = []
+  try {
+    const response = await fetch('/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu', {
+      headers: {Authorization: `Bearer ${token}`, Accept: 'application/json'}, signal,
+    })
+    if (response.ok && !signal?.aborted) {
+      const result = await response.json() as {
+        success?: boolean
+        data?: {tenantId?: number | string; username?: string; pageCodes?: string[]; actionCodes?: string[]}
+      }
+      const scope = result.data
+      if (result.success && scope && String(scope.tenantId) === tenantId && scope.username === me.username
+          && Array.isArray(scope.pageCodes) && Array.isArray(scope.actionCodes)) {
+        permissionCodes = Array.from(new Set([
+          ...scope.pageCodes.filter(code => code.startsWith('tianshu.page.')),
+          ...scope.actionCodes.filter(code => code.startsWith('tianshu:')),
+        ]))
+      }
+    }
+  } catch {
+    // Keep the verified actor and grant no permissions if its scope cannot be loaded.
+  }
   const expiresAt = Date.now() + 8 * 3600 * 1000
   const identity: PublicOAuthIdentity = {
     issuer: TIANQUAN_SESSION_ISSUER,
@@ -126,7 +127,7 @@ async function loadTianquanSessionAuthorization(
     authVersion: '1',
     policyVersion: '1',
     activeRoleContext: { applicationCode: 'tianshu', rootRoleIds: ['1'], effectiveRoleIds: ['1'] },
-    permissionCodes: [...TIANQUAN_FALLBACK_PERMS],
+    permissionCodes,
     snapshotExpiresAt: new Date(expiresAt).toISOString(),
   }
   const binding = snapshotContext(snapshot, gatewayAuth.context.epoch)
@@ -149,7 +150,9 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const identity = authorization?.identity.subject ?? ''
   const tenantId = authorization?.identity.tenantId ?? ''
   const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
-  const authorized = permission.allows(resources[0].requirement)
+  const authorized = authorization && isTianquanSnapshot(authorization.snapshot)
+    ? allowsTianquanResource('tianshu.app.console', authorization.snapshot, authorization.binding)
+    : permission.allows(resources[0].requirement)
 
   const registerUnsavedChangesGuard = useCallback((guard: UnsavedChangesGuard) => {
     unsavedChangesGuards.current.add(guard)

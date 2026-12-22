@@ -178,6 +178,8 @@ function AiResourceEditorInner({ id, sessionScope }: { id: string; sessionScope:
   const { embedded, setLeaveGuard, clearLeaveGuard } = useEmbeddedWorkbench()
   const { pathname } = useLocation()
   const fieldsWritable = useDdcWritable('DdcAiDraftCommand')
+  const canReadPrompts = useDdcPermission('tianshu.page.prompts')
+  const canReadSkills = useDdcPermission('tianshu.page.skills')
   const mayMutate = useDdcPermission('tianshu.button.AiResourceEditorPage.ai_write') && fieldsWritable
   const { message, modal } = App.useApp()
   const { error: authError, registerUnsavedChangesGuard } = useAuth()
@@ -496,6 +498,7 @@ function AiResourceEditorInner({ id, sessionScope }: { id: string; sessionScope:
   }
 
   const resource = resourceQuery.data.resource
+  if (resource.kind === 'PROMPT' ? !canReadPrompts : !canReadSkills) return <Alert type="warning" title={t('error.forbidden')} />
   const latestServer = resourceQuery.data
   const canAcknowledgeConflict = conflict && latestServer.resource.revision !== baseline.resource.revision
 

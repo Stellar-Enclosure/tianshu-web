@@ -2,7 +2,7 @@ import {Result} from 'antd'
 import {cloudDeliveryMessages} from './permissions/messages'
 import {gatewayAuth, LOGIN_CALLBACK, POPUP_CALLBACK} from './auth/gatewayAuth'
 import {FieldCatalogProvider} from './permissions/FieldCatalog'
-import {RequirePermission, useDdcPermission, type DdcResourceKey} from './permissions/access'
+import {RequirePermission, useDdcPermission, useDdcResourceChecker, type DdcResourceKey} from './permissions/access'
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {createBrowserRouter, createMemoryRouter, Link, Navigate, RouterProvider, useMatches, useNavigate} from 'react-router-dom'
 import {
@@ -14,7 +14,6 @@ import {
   type RouteTarget,
   type WorkbenchHost,
 } from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {AuthProvider, useAuth} from './auth/AuthContext'
 import {RequireAuth} from './auth/RouteGuards'
 import AdminLayout from './layouts/AdminLayout'
@@ -95,9 +94,9 @@ const businessChildren = [
   businessPage('si/resources/new', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('si/resources/:id', 'tianshu.page.siEditor', 'tianshu.si', <SiResourceEditorPage />),
   businessPage('ai/prompts', 'tianshu.page.prompts', 'tianshu.ai.resources', <AiResourcesPage key="PROMPT" kind="PROMPT" />),
-  businessPage('ai/prompts/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
+  businessPage('ai/prompts/:id', 'tianshu.page.prompts', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('ai/skills', 'tianshu.page.skills', 'tianshu.ai.resources', <AiResourcesPage key="SKILL" kind="SKILL" />),
-  businessPage('ai/skills/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
+  businessPage('ai/skills/:id', 'tianshu.page.skills', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('ai/resources/:id', 'tianshu.page.aiEditor', 'tianshu.ai.editor', <AiResourceEditorPage />),
   businessPage('bizs', 'tianshu.page.bizs', 'tianshu.bizs', <BizsPage />),
   businessPage('envs', 'tianshu.page.envs', 'tianshu.envs', <EnvPage />),
@@ -121,6 +120,13 @@ function RouteI18nProvider({children}: {children: ReactNode}) {
   return <AdminI18nProvider pageCode={permitted ? handle?.pageCode : undefined}>{children}</AdminI18nProvider>
 }
 
+function TianshuLanding() {
+  const {t} = usePageMessages('common')
+  const permission = useDdcResourceChecker()
+  const page = buildTianshuCatalogPages(permission).find(candidate => !candidate.pattern.includes(':'))
+  return page ? <Navigate to={page.pattern} replace /> : <Result status="403" title={t('error.forbidden')} />
+}
+
 const routes = [
   {path: LOGIN_CALLBACK, caseSensitive: true, element: <OAuthCallback popup={false} />},
   {path: POPUP_CALLBACK, caseSensitive: true, element: <OAuthCallback popup />},
@@ -134,7 +140,7 @@ const routes = [
       </AuthProvider>
     ),
     children: [
-      {index: true, element: <Navigate to="/workbench" replace />},
+      {index: true, element: <TianshuLanding />},
       ...businessChildren,
     ],
   },
@@ -184,13 +190,13 @@ function TianshuWorkbenchBridge({
   children,
 }: {
   workbenchHost: WorkbenchHost
-  onPresent: (presentation: Presentation, permission: ReturnType<typeof usePermission>, authorized: boolean) => Promise<BridgeResult> | BridgeResult
+  onPresent: (presentation: Presentation, permission: ReturnType<typeof useDdcResourceChecker>, authorized: boolean) => Promise<BridgeResult> | BridgeResult
   requestNavRef: {current: NavigationRequestFn | null}
   translate?: TranslateFn
   children: ReactNode
 }) {
-  const {authorization, authorized, loading, error, permissionExpired} = useAuth()
-  const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
+  const {authorized, loading, error, permissionExpired} = useAuth()
+  const permission = useDdcResourceChecker()
 
   const status: AppCatalogStatus = loading || permissionExpired
     ? 'authorizing'
@@ -224,7 +230,7 @@ function TianshuWorkbenchShell({
   requestNavRef,
 }: {
   workbenchHost: WorkbenchHost
-  onPresent: (presentation: Presentation, permission: ReturnType<typeof usePermission>, authorized: boolean) => Promise<BridgeResult> | BridgeResult
+  onPresent: (presentation: Presentation, permission: ReturnType<typeof useDdcResourceChecker>, authorized: boolean) => Promise<BridgeResult> | BridgeResult
   requestNavRef: {current: NavigationRequestFn | null}
 }) {
   const [translate, setTranslate] = useState<TranslateFn | undefined>(undefined)
@@ -253,7 +259,7 @@ function TianshuWorkbenchShell({
 
 const createWorkbenchRoutes = (
   workbenchHost: WorkbenchHost,
-  onPresent: (presentation: Presentation, permission: ReturnType<typeof usePermission>, authorized: boolean) => Promise<BridgeResult> | BridgeResult,
+  onPresent: (presentation: Presentation, permission: ReturnType<typeof useDdcResourceChecker>, authorized: boolean) => Promise<BridgeResult> | BridgeResult,
   requestNavRef: {current: NavigationRequestFn | null},
 ) => [
   {path: LOGIN_CALLBACK, caseSensitive: true, element: <OAuthCallback popup={false} />},

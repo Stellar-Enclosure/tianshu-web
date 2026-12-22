@@ -5,12 +5,22 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {isPermissionSnapshot} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {AuthProvider, useAuth} from './AuthContext'
 import {TIANQUAN_SESSION_ISSUER} from './tianquanSession'
+import {useDdcPermission, useModelingActions} from '../permissions/access'
+
+vi.unmock('../permissions/access')
 
 function AuthProbe() {
   const {loading, authorized, superAdmin, tenantId, identity, authorization, error} = useAuth()
+  const canCurrency = useDdcPermission('tianshu.page.modeling.currencies')
+  const canAgents = useDdcPermission('tianshu.page.siAgents')
+  const {canCreate, canDelete} = useModelingActions('currencies')
   if (loading) return <div>loading</div>
   return (
     <div>
+      <div data-testid="canCurrency">{String(canCurrency)}</div>
+      <div data-testid="canCreate">{String(canCreate)}</div>
+      <div data-testid="canDelete">{String(canDelete)}</div>
+      <div data-testid="canAgents">{String(canAgents)}</div>
       <div data-testid="authorized">{String(authorized)}</div>
       <div data-testid="superAdmin">{String(Boolean(superAdmin))}</div>
       <div data-testid="tenantId">{tenantId}</div>
@@ -56,10 +66,29 @@ describe('AuthProvider Tianquan session bootstrap', () => {
     vi.restoreAllMocks()
   })
 
+  it('scopes tenant menus to current online grants without reviving other pages', async () => {
+    localStorage.setItem('stellar.tianquan.access_token', 'tq_test_token')
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      const data = url.endsWith('/me/permissions') ? {tenantId: 2, username: 'operator', subscribedApps: ['tianshu']}
+        : {tenantId: 2, username: 'operator', pageCodes: ['tianshu.page.modeling.currencies'], actionCodes: ['tianshu:currency:create']}
+      return new Response(JSON.stringify({success: true, data}), {status: 200})
+    }))
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
+    render(<QueryClientProvider client={queryClient}><AuthProvider><AuthProbe /></AuthProvider></QueryClientProvider>)
+    await waitFor(() => expect(screen.queryByText('loading')).toBeNull())
+    expect(screen.getByTestId('authorized').textContent).toBe('true')
+    expect(screen.getByTestId('canCurrency').textContent).toBe('true')
+    expect(screen.getByTestId('canAgents').textContent).toBe('false')
+    expect(screen.getByTestId('canCreate').textContent).toBe('true')
+    expect(screen.getByTestId('canDelete').textContent).toBe('false')
+  })
+
   it('authorizes system superAdmin via Tianquan session token with a valid HTTPS snapshot issuer', async () => {
     localStorage.setItem('stellar.tianquan.access_token', 'tq_test_superadmin_token')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/me/data-scope?appCode=tianshu')
+      ? new Response(JSON.stringify({success: true, data: {tenantId: 1, username: 'stellar-tester', pageCodes: ['tianshu.page.dashboard'], actionCodes: []}}), {status: 200})
+      : new Response(JSON.stringify({
         success: true,
         code: 200,
         message: 'OK',

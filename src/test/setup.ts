@@ -46,7 +46,8 @@ if (typeof window.matchMedia === 'undefined') {
 }
 
 // Existing page tests isolate UI behavior; authority tests explicitly unmock these shared boundaries.
-vi.mock('../permissions/access', () => ({
+vi.mock('../permissions/access', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../permissions/access')>(),
   useDdcPermission: () => true,
   RequirePermission: ({children}: {children: ReactNode}) => children,
   PermissionButton: ({resourceKey, ...props}: import('antd').ButtonProps & {resourceKey: string}) => createElement(Button, {...props, 'data-resource-key': resourceKey}),

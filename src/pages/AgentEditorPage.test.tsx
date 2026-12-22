@@ -8,6 +8,13 @@ import type { SiResourceItem } from '../api/types'
 import { createDdcQueryClient } from '../query/queryClient'
 import AgentEditorPage from './AgentEditorPage'
 
+const permissionMock = vi.hoisted(() => ({allows: vi.fn<(key: string) => boolean>(() => true)}))
+vi.mock('../permissions/access', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../permissions/access')>(),
+  useDdcPermission: (key: string) => permissionMock.allows(key),
+  PermissionButton: (await import('antd')).Button,
+}))
+
 const aiApi = vi.hoisted(() => ({ pageAiResources: vi.fn() }))
 const siApi = vi.hoisted(() => ({
   getSiResource: vi.fn(),
@@ -84,6 +91,7 @@ function trackDraft(initial: SiResourceItem) {
 
 describe('Agent sandbox policy editor', () => {
   beforeEach(() => {
+    permissionMock.allows.mockReset().mockReturnValue(true)
     setDdcExpectedTenantId('1001')
     aiApi.pageAiResources.mockReset().mockResolvedValue(page)
     siApi.searchSiResources.mockReset().mockResolvedValue(page)
@@ -97,6 +105,14 @@ describe('Agent sandbox policy editor', () => {
   afterEach(() => {
     cleanup()
     setDdcExpectedTenantId(undefined)
+  })
+
+  it('does not query optional prompt, skill or MCP catalogs without their page grants', async () => {
+    permissionMock.allows.mockImplementation(key => key === 'tianshu.page.siAgents')
+    renderEditor()
+    await waitFor(() => expect(siApi.searchSiResources).toHaveBeenCalledWith(expect.objectContaining({kind: 'AGENT'}), expect.anything()))
+    expect(aiApi.pageAiResources).not.toHaveBeenCalled()
+    expect(siApi.searchSiResources.mock.calls.every(([params]) => params.kind === 'AGENT')).toBe(true)
   })
 
   it('preserves the exact legacy document when saving only its description', async () => {

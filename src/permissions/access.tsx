@@ -5,14 +5,36 @@ import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/rea
 import type {ResourceKey} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {useAuth} from '../auth/AuthContext'
 import {resources} from './resources'
+import {allowsTianquanModelingAction, allowsTianquanResource, isTianquanSnapshot, type modelingPermissions} from './tianquan'
+import {useCallback, useMemo} from 'react'
 
 export type DdcResourceKey = ResourceKey<typeof resources>
 
-export function useDdcPermission(resourceKey: DdcResourceKey): boolean {
+export function useDdcResourceChecker() {
   const {authorization} = useAuth()
   const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
-  const resource = resources.find(value => value.key === resourceKey)
-  return resource ? permission.allows('requirement' in resource ? resource.requirement : {access: resource.access}) : false
+  const allowsResource = useCallback((key: string): boolean => {
+    if (authorization && isTianquanSnapshot(authorization.snapshot)) {
+      return allowsTianquanResource(key, authorization.snapshot, authorization.binding)
+    }
+    const resource = resources.find(value => value.key === key)
+    return resource ? permission.allows('requirement' in resource ? resource.requirement : {access: resource.access}) : false
+  }, [authorization, permission])
+  return useMemo(() => ({...permission, allowsResource}), [permission, allowsResource])
+}
+
+export function useDdcPermission(resourceKey: DdcResourceKey): boolean {
+  return useDdcResourceChecker().allowsResource(resourceKey)
+}
+
+export function useModelingActions(module: keyof typeof modelingPermissions) {
+  const {authorization} = useAuth()
+  const allows = (action: 'create' | 'edit' | 'delete' | 'sync') => {
+    if (!authorization) return false
+    if (!isTianquanSnapshot(authorization.snapshot)) return true
+    return allowsTianquanModelingAction(module, action, authorization.snapshot, authorization.binding)
+  }
+  return {canCreate: allows('create'), canEdit: allows('edit'), canDelete: allows('delete'), canSync: allows('sync')}
 }
 
 export function RequirePermission({resourceKey, children}: {resourceKey: DdcResourceKey; children: ReactNode}) {

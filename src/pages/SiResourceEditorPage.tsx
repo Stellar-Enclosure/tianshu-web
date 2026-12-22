@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { ddcSiQueryKeys, getSiResource } from '../api/si'
 import { usePageMessages } from '../i18n/AdminI18nProvider'
 import { formatAdminError } from '../i18n/errors'
+import { useDdcPermission } from '../permissions/access'
 import AgentEditorPage from './AgentEditorPage'
 import McpEditorPage from './McpEditorPage'
 
@@ -17,6 +18,9 @@ export default function SiResourceEditorPage() {
   const { id } = useParams()
   const [searchParams] = useSearchParams()
   const isNew = !id || id === 'new'
+  const canReadAgents = useDdcPermission('tianshu.page.siAgents')
+  const canReadMcps = useDdcPermission('tianshu.page.siMcps')
+  const selectedKind = isNew ? searchParams.get('kind') : undefined
 
   const detailQuery = useQuery({
     queryKey: ddcSiQueryKeys.detail(id ?? 'new'),
@@ -26,6 +30,7 @@ export default function SiResourceEditorPage() {
   })
 
   if (isNew) {
+    if (selectedKind === 'MCP' ? !canReadMcps : !canReadAgents) return <Alert type="warning" title={t('error.forbidden')} />
     return searchParams.get('kind') === 'MCP' ? <McpEditorPage /> : <AgentEditorPage />
   }
 
@@ -50,6 +55,7 @@ export default function SiResourceEditorPage() {
     )
   }
 
+  if (detailQuery.data.kind === 'MCP' ? !canReadMcps : !canReadAgents) return <Alert type="warning" title={t('error.forbidden')} />
   return detailQuery.data.kind === 'MCP'
     ? <McpEditorPage resourceId={id} initialResource={detailQuery.data} />
     : <AgentEditorPage resourceId={id} initialResource={detailQuery.data} />

@@ -1,4 +1,4 @@
-import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
+import {useDdcResourceChecker} from '../permissions/access'
 import {resources} from '../permissions/resources'
 import {
   ApartmentOutlined,
@@ -71,15 +71,15 @@ const translateNavigation = (items: readonly EnterpriseNavigationItem[], t: Admi
 
 export default function AdminLayout() {
   const {t} = usePageMessages('common')
-  const {identity, logout, authorization} = useAuth()
-  const permission = usePermission(authorization?.snapshot ?? null, authorization?.binding ?? null)
+  const {identity, logout} = useAuth()
+  const permission = useDdcResourceChecker()
   const translatedNavigation = useMemo(() => translateNavigation(navigation, t, path => {
     const resource = resources.find(resource =>
       resource.type === 'MENU' &&
       'route' in resource.target &&
       (resource.target.route === path || (path === '/workbench' && resource.target.route === '/dashboard'))
     )
-    return !!resource && permission.allows('requirement' in resource ? resource.requirement : {access: resource.access})
+    return !!resource && permission.allowsResource(resource.key)
   }), [permission, t])
   const wujieProps = (window as WujieRuntimeWindow).$wujie?.props
   const workbenchMode = wujieProps?.workbenchHost !== undefined

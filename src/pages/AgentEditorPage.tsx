@@ -1,4 +1,4 @@
-import { PermissionButton } from '../permissions/access'
+import { PermissionButton, useDdcPermission } from '../permissions/access'
 import { useEmbeddedWorkbench, useWorkbenchLeaveGuard } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Card, Col, Collapse, Form, Input, InputNumber, Row, Select, Space, Tabs, Tag } from 'antd'
@@ -121,7 +121,13 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
     queryFn: ({ signal }) => getSiResource(effectiveId!, { signal }),
   })
 
+  const canReadPrompts = useDdcPermission('tianshu.page.prompts')
+  const canReadSkills = useDdcPermission('tianshu.page.skills')
+  const canReadMcps = useDdcPermission('tianshu.page.siMcps')
+  const canReadAgents = useDdcPermission('tianshu.page.siAgents')
+
   const promptOptionsQuery = useQuery({
+    enabled: canReadPrompts,
     queryKey: ['tianshu', 'agent-editor', 'prompts', bizCode, envCode, appCode],
     queryFn: ({ signal }) => pageAiResources({
       ...(bizCode ? { bizCode } : {}),
@@ -135,6 +141,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   })
 
   const skillOptionsQuery = useQuery({
+    enabled: canReadSkills,
     queryKey: ['tianshu', 'agent-editor', 'skills', bizCode, envCode, appCode],
     queryFn: ({ signal }) => pageAiResources({
       ...(bizCode ? { bizCode } : {}),
@@ -148,6 +155,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   })
 
   const mcpOptionsQuery = useQuery({
+    enabled: canReadMcps,
     queryKey: ['tianshu', 'agent-editor', 'mcps', bizCode, envCode],
     queryFn: ({ signal }) => searchSiResources({
       ...(bizCode ? { bizCode } : {}),
@@ -160,6 +168,7 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
   })
 
   const agentOptionsQuery = useQuery({
+    enabled: canReadAgents,
     queryKey: ['tianshu', 'agent-editor', 'agents', bizCode, envCode],
     queryFn: ({ signal }) => searchSiResources({
       ...(bizCode ? { bizCode } : {}),
@@ -414,19 +423,19 @@ export default function AgentEditorPage({ resourceId, initialResource }: Props =
     </Space>
   )
 
-  const promptOptions = (promptOptionsQuery.data?.records ?? []).map((item) => ({
+  const promptOptions = (canReadPrompts ? promptOptionsQuery.data?.records ?? [] : []).map((item) => ({
     value: item.resourceKey,
     label: `${item.resourceKey}（${item.displayName}）`,
   }))
-  const skillOptions = (skillOptionsQuery.data?.records ?? []).map((item) => ({
+  const skillOptions = (canReadSkills ? skillOptionsQuery.data?.records ?? [] : []).map((item) => ({
     value: item.resourceKey,
     label: `${item.resourceKey}（${item.displayName}）`,
   }))
-  const mcpOptions = (mcpOptionsQuery.data?.records ?? []).map((item) => ({
+  const mcpOptions = (canReadMcps ? mcpOptionsQuery.data?.records ?? [] : []).map((item) => ({
     value: item.resourceKey,
     label: `${item.resourceKey}（${item.displayName}）`,
   }))
-  const subAgentOptions = (agentOptionsQuery.data?.records ?? [])
+  const subAgentOptions = (canReadAgents ? agentOptionsQuery.data?.records ?? [] : [])
     .filter((item) => item.resourceKey !== resourceKey)
     .map((item) => ({
       value: item.resourceKey,

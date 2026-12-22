@@ -25,6 +25,8 @@ import {
   type WorkspaceTableColumn,
 } from '@stellar-enclosure/stellar-enclosure-web-shared'
 import { useAuth } from '../../auth/AuthContext'
+import { useModelingActions } from '../../permissions/access'
+import type { modelingPermissions } from '../../permissions/tianquan'
 import { usePageMessages } from '../../i18n/AdminI18nProvider'
 import {
   modelingRequest,
@@ -66,7 +68,7 @@ function ModelingScaffold<T extends { id: number }>({
   onPageChange,
   onSynced,
 }: {
-  moduleKey: string
+  moduleKey: keyof typeof modelingPermissions
   scope: ModelingScope
   onScopeChange: (next: ModelingScope) => void
   showScopeSwitch: boolean
@@ -80,6 +82,7 @@ function ModelingScaffold<T extends { id: number }>({
   onPageChange: (nextPage: number, nextSize: number) => void
   onSynced: () => void
 }) {
+  const { canCreate, canSync } = useModelingActions(moduleKey)
   const { t } = usePageMessages('tianshu.modeling')
   const [msg, ctxHolder] = message.useMessage()
 
@@ -126,11 +129,11 @@ function ModelingScaffold<T extends { id: number }>({
         actions={
           <Space>
             {scope === 'TENANT' && (
-              <Button icon={<SyncOutlined />} loading={syncMut.isPending} onClick={() => syncMut.mutate()}>
+              <Button disabled={!canSync} icon={<SyncOutlined />} loading={syncMut.isPending} onClick={() => { if (canSync) syncMut.mutate() }}>
                 {t('action.syncBaseline')}
               </Button>
             )}
-            <Button type="primary" icon={<PlusOutlined />} onClick={onCreate}>
+            <Button type="primary" disabled={!canCreate} icon={<PlusOutlined />} onClick={onCreate}>
               {t('action.create')}
             </Button>
           </Space>
@@ -172,6 +175,7 @@ function useCountries(scope: ModelingScope) {
 // ============================================================================
 export function CurrenciesPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('currencies')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -263,11 +267,11 @@ export function CurrenciesPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -321,6 +325,7 @@ export function CurrenciesPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ decimalPlaces: 2, isBase: false, sortOrder: 100, status: 'ACTIVE' })
@@ -336,13 +341,13 @@ export function CurrenciesPage() {
       />
       <Modal
         title={editing ? t('modal.currency.edit') : t('modal.currency.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={600}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="code" label={t('col.code')} rules={[{ required: true }]}>
               <Input maxLength={16} />
@@ -383,6 +388,7 @@ export function CurrenciesPage() {
 // ============================================================================
 export function ExchangeRatesPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('exchange-rates')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -476,11 +482,11 @@ export function ExchangeRatesPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -547,6 +553,7 @@ export function ExchangeRatesPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ countryCode: 'CN', rateType: 'ACCOUNTING', effectiveDate: new Date().toISOString().slice(0, 10), status: 'ACTIVE' })
@@ -562,13 +569,13 @@ export function ExchangeRatesPage() {
       />
       <Modal
         title={editing ? t('modal.exchangeRate.edit') : t('modal.exchangeRate.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={620}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="countryCode" label={t('col.countryCode')} rules={[{ required: true }]}>
               <Select options={countryOptions} showSearch />
@@ -609,6 +616,7 @@ export function ExchangeRatesPage() {
 // ============================================================================
 export function FunctionTypesPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('function-types')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -696,11 +704,11 @@ export function FunctionTypesPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -754,6 +762,7 @@ export function FunctionTypesPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ countryCode: 'GLOBAL', sortOrder: 120, status: 'ACTIVE' })
@@ -769,13 +778,13 @@ export function FunctionTypesPage() {
       />
       <Modal
         title={editing ? t('modal.functionType.edit') : t('modal.functionType.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={580}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="countryCode" label={t('col.countryCode')} rules={[{ required: true }]}>
               <Select options={countryOptions} showSearch />
@@ -807,6 +816,7 @@ export function FunctionTypesPage() {
 // ============================================================================
 export function AdminRegionsPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('admin-regions')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -907,11 +917,11 @@ export function AdminRegionsPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -976,6 +986,7 @@ export function AdminRegionsPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ countryCode: 'CN', sortOrder: 100, status: 'ACTIVE' })
@@ -991,13 +1002,13 @@ export function AdminRegionsPage() {
       />
       <Modal
         title={editing ? t('modal.adminRegion.edit') : t('modal.adminRegion.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={620}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="parentId" label={t('col.parent')}>
               <Select
@@ -1042,6 +1053,7 @@ export function AdminRegionsPage() {
 // ============================================================================
 export function TaxIdTypesPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('tax-id-types')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -1132,11 +1144,11 @@ export function TaxIdTypesPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -1201,6 +1213,7 @@ export function TaxIdTypesPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ countryCode: 'CN', idCategory: 'BOTH', sortOrder: 100, status: 'ACTIVE' })
@@ -1216,13 +1229,13 @@ export function TaxIdTypesPage() {
       />
       <Modal
         title={editing ? t('modal.taxIdType.edit') : t('modal.taxIdType.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={640}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="countryCode" label={t('col.countryCode')} rules={[{ required: true }]}>
               <Select options={countryOptions} showSearch />
@@ -1263,6 +1276,7 @@ export function TaxIdTypesPage() {
 // ============================================================================
 export function IndustriesPage() {
   const { superAdmin } = useAuth()
+  const { canCreate, canEdit, canDelete } = useModelingActions('industries')
   const { t } = usePageMessages('tianshu.modeling')
   const qc = useQueryClient()
   const [msg, ctxHolder] = message.useMessage()
@@ -1359,11 +1373,11 @@ export function IndustriesPage() {
       width: 120,
       render: (_, r) => (
         <Space size={4}>
-          <Button type="link" size="small" onClick={() => { setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
+          <Button type="link" size="small" disabled={!canEdit} onClick={() => { if (!canEdit) return; setEditing(r); form.setFieldsValue(r); setOpen(true) }}>
             {t('action.edit')}
           </Button>
-          <Popconfirm title={t('confirm.delete')} onConfirm={() => delMut.mutate(r.id)}>
-            <Button type="link" danger size="small">{t('action.delete')}</Button>
+          <Popconfirm disabled={!canDelete} title={t('confirm.delete')} onConfirm={() => { if (canDelete) delMut.mutate(r.id) }}>
+            <Button type="link" danger size="small" disabled={!canDelete}>{t('action.delete')}</Button>
           </Popconfirm>
         </Space>
       ),
@@ -1427,6 +1441,7 @@ export function IndustriesPage() {
           </>
         }
         onCreate={() => {
+          if (!canCreate) return
           setEditing(null)
           form.resetFields()
           form.setFieldsValue({ countryCode: 'CN', standardName: 'GB/T 4754', sortOrder: 100, status: 'ACTIVE' })
@@ -1442,13 +1457,13 @@ export function IndustriesPage() {
       />
       <Modal
         title={editing ? t('modal.industry.edit') : t('modal.industry.create')}
-        open={open}
+        open={open && (editing ? canEdit : canCreate)}
         width={640}
         onCancel={() => setOpen(false)}
-        onOk={() => void form.submit()}
+        onOk={() => { if (editing ? canEdit : canCreate) void form.submit() }}
         confirmLoading={saveMut.isPending}
       >
-        <Form form={form} layout="vertical" onFinish={(v) => saveMut.mutate(v)}>
+        <Form form={form} layout="vertical" onFinish={(v) => { if (editing ? canEdit : canCreate) saveMut.mutate(v) }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 14px' }}>
             <Form.Item name="parentId" label={t('col.parent')}>
               <Select

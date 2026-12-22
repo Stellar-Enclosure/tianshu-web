@@ -6,6 +6,7 @@ import { resources, resourceMessages } from '../permissions/resources'
 
 export interface TianshuPermissionChecker {
   readonly allows: (requirement: unknown) => boolean
+  readonly allowsResource?: (resourceKey: string) => boolean
 }
 
 export interface TianshuRouteDefinition {
@@ -99,7 +100,7 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
   {
     pageId: 'tianshu.page.prompts.detail',
     pattern: '/ai/prompts/:id',
-    pageResourceKey: 'tianshu.page.aiEditor',
+    pageResourceKey: 'tianshu.page.prompts',
     navLabelKey: 'nav.promptsDetail',
     defaultLabel: 'Edit Prompt',
     identityParams: ['id'],
@@ -108,7 +109,7 @@ export const tianshuWorkbenchRoutes: readonly TianshuRouteDefinition[] = [
   {
     pageId: 'tianshu.page.skills.detail',
     pattern: '/ai/skills/:id',
-    pageResourceKey: 'tianshu.page.aiEditor',
+    pageResourceKey: 'tianshu.page.skills',
     navLabelKey: 'nav.skillsDetail',
     defaultLabel: 'Edit Skill',
     identityParams: ['id'],
@@ -291,6 +292,7 @@ const resourceMessageByKey = new Map<string, string>(
 )
 
 const isResourceAllowed = (permission: TianshuPermissionChecker, resourceKey: string): boolean => {
+  if (permission.allowsResource) return permission.allowsResource(resourceKey)
   const resource = resourceByKey.get(resourceKey)
   if (!resource) return false
   return permission.allows('requirement' in resource ? resource.requirement : { access: resource.access })
