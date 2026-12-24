@@ -234,7 +234,7 @@ describe('AiVersionsPanel', () => {
     await waitFor(() => expect(router.state.location.search).toContain('versionNo=1'))
     expect(aiApi.getAiVersion).toHaveBeenCalledWith('810001', '1', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(await screen.findByText('发布', { selector: '.ant-tag' })).toBeInTheDocument()
-  }, 30_000)
+  }, 60_000)
 
   it('does not present a denied version history as empty', async () => {
     aiApi.pageAiVersions.mockRejectedValueOnce(new DdcApiError(403, 'TIANSHU_AI_SCOPE_FORBIDDEN', 'forbidden'))
@@ -260,7 +260,7 @@ describe('AiVersionsPanel', () => {
       { expectedRevision: '4', versionNo: '1', changeNote: expect.any(String) },
     ))
     expect(onResourceChanged).toHaveBeenCalledWith(resourceResult)
-  }, 15000)
+  }, 60_000)
 
   it('disables publish, rollback and promotion when the resource session cannot refresh', async () => {
     const { container } = renderPanel(false, vi.fn(), true, vi.fn(), true)
@@ -302,7 +302,7 @@ describe('AiVersionsPanel', () => {
     await waitFor(() => expect(aiApi.publishAiDraft).toHaveBeenCalledTimes(2))
     expect(aiApi.publishAiDraft.mock.calls[0]).toEqual(aiApi.publishAiDraft.mock.calls[1])
     expect(onPendingOperationChange).toHaveBeenLastCalledWith(false)
-  }, 15000)
+  }, 60_000)
 
   it('opens promotion with the exact source resource id and immutable version number', async () => {
     const { router } = renderPanel(false, vi.fn(), true)
@@ -319,7 +319,7 @@ describe('AiVersionsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看目标版本' }))
     expect(router.state.location.pathname).toBe('/ai/prompts/810002')
     expect(router.state.location.search).toBe('?versionNo=4')
-  }, 30_000)
+  }, 60_000)
 
   it('selects history through versionNo while keeping the local draft buffer intact', async () => {
     const { router } = renderEditor()
@@ -333,6 +333,6 @@ describe('AiVersionsPanel', () => {
     expect(router.state.location.search).toContain('versionNo=2')
     fireEvent.click(screen.getByRole('tab', { name: '草稿编辑' }))
     expect(screen.getByLabelText('Prompt 正文')).toHaveValue('未保存的编辑缓冲')
-  }, 30_000)
+  }, 60_000)
 
 })

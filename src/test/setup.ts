@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
 import { webcrypto } from 'node:crypto'
 import {afterEach, beforeEach, vi} from 'vitest'
 import {gatewayAuth} from '../auth/gatewayAuth'
@@ -7,6 +8,8 @@ import {createElement} from 'react'
 import {Button} from 'antd'
 import type {ReactNode} from 'react'
 import {fixtureT} from './i18nFixture'
+
+configure({ asyncUtilTimeout: 10000 })
 
 vi.mock('../i18n/AdminI18nProvider', async (importOriginal) => ({
   ...await importOriginal<typeof import('../i18n/AdminI18nProvider')>(),

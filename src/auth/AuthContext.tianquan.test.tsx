@@ -4,7 +4,7 @@ import {render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {isPermissionSnapshot} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {AuthProvider, useAuth} from './AuthContext'
-import {TIANQUAN_SESSION_ISSUER} from './tianquanSession'
+import {resetTianquanSessionForTest, TIANQUAN_SESSION_ISSUER} from './tianquanSession'
 import {useDdcPermission, useModelingActions} from '../permissions/access'
 
 vi.unmock('../permissions/access')
@@ -62,6 +62,7 @@ describe('AuthProvider Tianquan session bootstrap', () => {
   })
 
   afterEach(() => {
+    resetTianquanSessionForTest()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
