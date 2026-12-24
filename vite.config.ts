@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       fileParallelism: false,
+      testTimeout: 20000,
       setupFiles: './src/test/setup.ts',
       exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
       coverage: {

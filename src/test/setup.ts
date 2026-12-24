@@ -23,6 +23,20 @@ if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto })
 }
 
+const memoryStore = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  writable: true,
+  value: {
+    get length() { return memoryStore.size },
+    clear() { memoryStore.clear() },
+    getItem(k: string) { return memoryStore.has(k) ? memoryStore.get(k)! : null },
+    key(i: number) { return Array.from(memoryStore.keys())[i] ?? null },
+    removeItem(k: string) { memoryStore.delete(k) },
+    setItem(k: string, v: string) { memoryStore.set(k, String(v)) },
+  },
+})
+
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class ResizeObserver {
     observe(): void {}

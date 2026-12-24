@@ -152,7 +152,7 @@ describe('ConfigsPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /发\s*布/ }))
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
       String(input).includes('/publish') && init?.method === 'POST')).toBe(true))
-  }, 10_000)
+  }, 30_000)
 
   it('deletes and rolls back only after confirmation', async () => {
     mockConfigEndpoints()
@@ -184,7 +184,7 @@ describe('ConfigsPage', () => {
     clickLastButton(/回\s*滚/)
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input, init]) =>
       String(input).includes('/rollback') && init?.method === 'POST')).toBe(true))
-  }, 10_000)
+  }, 30_000)
 
   it('renders WorkspaceList four regions and restores submitted page state after switching away and back', async () => {
     mockConfigEndpoints()

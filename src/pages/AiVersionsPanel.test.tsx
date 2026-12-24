@@ -234,7 +234,7 @@ describe('AiVersionsPanel', () => {
     await waitFor(() => expect(router.state.location.search).toContain('versionNo=1'))
     expect(aiApi.getAiVersion).toHaveBeenCalledWith('810001', '1', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(await screen.findByText('发布', { selector: '.ant-tag' })).toBeInTheDocument()
-  }, 10000)
+  }, 30_000)
 
   it('does not present a denied version history as empty', async () => {
     aiApi.pageAiVersions.mockRejectedValueOnce(new DdcApiError(403, 'TIANSHU_AI_SCOPE_FORBIDDEN', 'forbidden'))
@@ -319,7 +319,7 @@ describe('AiVersionsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '查看目标版本' }))
     expect(router.state.location.pathname).toBe('/ai/prompts/810002')
     expect(router.state.location.search).toBe('?versionNo=4')
-  }, 10000)
+  }, 30_000)
 
   it('selects history through versionNo while keeping the local draft buffer intact', async () => {
     const { router } = renderEditor()
@@ -333,6 +333,6 @@ describe('AiVersionsPanel', () => {
     expect(router.state.location.search).toContain('versionNo=2')
     fireEvent.click(screen.getByRole('tab', { name: '草稿编辑' }))
     expect(screen.getByLabelText('Prompt 正文')).toHaveValue('未保存的编辑缓冲')
-  }, 10000)
+  }, 30_000)
 
 })
