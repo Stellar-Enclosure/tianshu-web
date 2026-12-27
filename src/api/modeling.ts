@@ -1,4 +1,9 @@
-import {readTianquanAccessToken} from '../auth/tianquanSession'
+import {
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { gatewayAuth } from '../auth/gatewayAuth'
+import { handleDdcUnauthorized } from './client'
 
 export type ModelingScope = 'TENANT' | 'PLATFORM'
 
@@ -128,9 +133,8 @@ interface ApiEnvelope<T> {
 }
 
 function modelingBasePrefix(): string {
-  const base = import.meta.env.BASE_URL || '/'
-  if (base === '/') return '/api/v1/tianshu/modeling'
-  return `${base.replace(/\/$/, '')}/api/v1/tianshu/modeling`
+  const base = gatewayAuth.apiBaseUrl().replace(/\/$/, '')
+  return `${base}/api/v1/tianshu/modeling`
 }
 
 export async function modelingRequest<T>(
@@ -151,19 +155,22 @@ export async function modelingRequest<T>(
   }
   const qs = params.toString()
   const url = `${modelingBasePrefix()}${path}${qs ? `?${qs}` : ''}`
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = readTianquanAccessToken()
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    [STELLAR_CSRF_HEADER]: STELLAR_CSRF_HEADER_VALUE,
   }
   if (options?.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
   const resp = await fetch(url, {
     method: options?.method ?? 'GET',
+    credentials: 'same-origin',
     headers,
     body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
   })
+  if (resp.status === 401) {
+    handleDdcUnauthorized()
+  }
   const text = await resp.text()
   const parsed = text ? (JSON.parse(text) as ApiEnvelope<T>) : ({ success: resp.ok, code: resp.status, data: undefined as T })
   if (!resp.ok || !parsed.success) {

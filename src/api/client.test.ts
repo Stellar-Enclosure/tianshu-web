@@ -1,4 +1,9 @@
+import {
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {gatewayAuth} from '../auth/gatewayAuth'
 import {
   beginDdcSession,
   ddcApi,
@@ -35,6 +40,8 @@ const pageRecord = <T,>(records: T[], total = records.length) => ({
 
 describe('ddcApi', () => {
   beforeEach(() => {
+    vi.mocked(gatewayAuth.apiBaseUrl).mockRestore()
+    vi.mocked(gatewayAuth.authority).mockRestore()
     setDdcUnauthorizedHandler(() => {})
     setDdcTenantMismatchHandler(() => {})
     beginDdcSession()
@@ -50,16 +57,18 @@ describe('ddcApi', () => {
   const jsonResponse = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-  it('downloads XLSX with the verified tenant and the TianShu Resource Bearer', async () => {
+  it('downloads XLSX via same-origin BFF session with X-CSRF: 1 and zero Authorization headers', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('xlsx', {status: 200,
       headers: {'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}}))
     await expect(ddcDownload('/api/v1/tianshu/namespaces/export', {range: 'FILTERED'})).resolves.toBeInstanceOf(Blob)
     const [url, init] = vi.mocked(fetch).mock.calls[0]
-    expect(url).toBe('https://tianshu.example.invalid/api/v1/tianshu/namespaces/export')
-    expect(new Headers(init?.headers).get('X-Egon-Tianshu-Tenant')).toBe('1001')
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer tianshu-resource-token')
-    expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBeNull()
-    expect(init?.credentials).toBe('omit')
+    expect(url).toBe('/tianshu/api/v1/tianshu/namespaces/export')
+    const headers = new Headers(init?.headers)
+    expect(headers.get('X-Egon-Tianshu-Tenant')).toBe('1001')
+    expect(headers.get(STELLAR_CSRF_HEADER)).toBe(STELLAR_CSRF_HEADER_VALUE)
+    expect(headers.has('Authorization')).toBe(false)
+    expect(headers.get('X-CSRF-TOKEN')).toBeNull()
+    expect(init?.credentials).toBe('same-origin')
   })
 
   it('aborts an in-flight export and rejects its late result after the tenant changes', async () => {
@@ -76,14 +85,15 @@ describe('ddcApi', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('reads JSON at the deployed Resource with a Bearer and returns the response data', async () => {
+  it('reads JSON at same-origin /tianshu/api/... with X-CSRF: 1 and zero Authorization headers', async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse(record({ list: [1] })))
     await expect(ddcApi<{ list: number[] }>('/api/v1/tianshu/apps')).resolves.toEqual({ list: [1] })
     const [url, init] = vi.mocked(fetch).mock.calls[0]
-    expect(url).toBe('https://tianshu.example.invalid/api/v1/tianshu/apps')
-    expect(init?.credentials).toBe('omit')
+    expect(url).toBe('/tianshu/api/v1/tianshu/apps')
+    expect(init?.credentials).toBe('same-origin')
     const headers = new Headers(init?.headers)
-    expect(headers.get('Authorization')).toBe('Bearer tianshu-resource-token')
+    expect(headers.get(STELLAR_CSRF_HEADER)).toBe(STELLAR_CSRF_HEADER_VALUE)
+    expect(headers.has('Authorization')).toBe(false)
     expect(headers.get('X-Egon-Tianshu-Tenant')).toBe('1001')
   })
 
@@ -153,13 +163,16 @@ describe('ddcApi', () => {
     expect(error.category).toBe('SERVER')
   })
 
-  it('on 401 calls the unauthorized handler and throws', async () => {
+  it('on 401 invalidates context, calls unauthorized handler, redirects to BFF login, and throws', async () => {
     const handler = vi.fn()
     setDdcUnauthorizedHandler(handler)
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, code: 401, status: 'UNAUTHORIZED', message: 'jwt expired', data: null, traceId: 't', timestamp: 1 }, 401))
+    const epochBefore = gatewayAuth.context.epoch
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, code: 401, status: 'UNAUTHORIZED', message: 'session expired', data: null, traceId: 't', timestamp: 1 }, 401))
     const error = await ddcApi('/api/v1/tianshu/apps').catch((e) => e as DdcApiError) as DdcApiError
+    expect(gatewayAuth.context.epoch).toBeGreaterThan(epochBefore)
     expect(handler).toHaveBeenCalledTimes(1)
-    expect(error.message).toBe('jwt expired')
+    expect(gatewayAuth.redirectToLogin).toHaveBeenCalledTimes(1)
+    expect(error.message).toBe('session expired')
     expect(error.category).toBe('UNAUTHENTICATED')
   })
 

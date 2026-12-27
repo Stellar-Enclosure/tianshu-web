@@ -45,7 +45,7 @@ const unmount = (): void => {
   try {
     root?.unmount()
   } finally {
-    void gatewayAuth.logout().catch(() => gatewayAuth.invalidate())
+    gatewayAuth.invalidate()
     root = undefined
   }
 }

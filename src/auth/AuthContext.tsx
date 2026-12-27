@@ -1,13 +1,19 @@
 import {runtimePermissionScope} from '../runtimeConfig'
 import {createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
-import type {PublicOAuthIdentity} from '@stellar-enclosure/stellar-enclosure-web-shared'
-import {isPermissionSnapshot, snapshotContext, type PermissionSnapshot, type PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
+import {ApiError, type PublicOAuthIdentity} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {snapshotContext, type PermissionSnapshot, type PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {usePermission} from '@stellar-enclosure/stellar-enclosure-web-shared/react-permissions'
 import {resources} from '../permissions/resources'
 import {allowsTianquanResource, isTianquanSnapshot} from '../permissions/tianquan'
 import {gatewayAuth} from './gatewayAuth'
-import {ensureTianquanAccessToken, TIANQUAN_SESSION_ISSUER} from './tianquanSession'
+import {
+  inspectTianquanSessionProfile,
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+  subscribeTianquanSessionEvents,
+  TIANQUAN_SESSION_ISSUER,
+} from './tianquanSession'
 import {
   beginDdcSession,
   isCurrentDdcSession,
@@ -54,63 +60,98 @@ type AuthContextValue = {
   refreshAuthorization: () => void
 }
 
-async function loadTianquanSessionAuthorization(
+export async function loadTianquanSessionAuthorization(
   signal?: AbortSignal,
 ): Promise<{ auth: TianshuAuthorization; superAdmin: boolean } | null> {
-  const token = await ensureTianquanAccessToken(signal)
-  if (!token) return null
-  const resp = await fetch('/tianquan/api/v1/tianquan/me/permissions', {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    signal,
-  })
-  if (!resp.ok) return null
-  const json = (await resp.json()) as {
-    success?: boolean
-    data?: {
-      tenantId?: number
-      tenantCode?: string
-      superAdmin?: boolean
-      username?: string
-      realName?: string
-      subscribedApps?: string[]
-    }
+  const inspection = await inspectTianquanSessionProfile({ appCode: 'tianshu', signal })
+  if (inspection.status === 'forbidden') {
+    throw new ApiError('TIANSHU_FORBIDDEN', 403, 'FORBIDDEN', { retryable: false })
   }
-  const me = json.data
-  if (!json.success || !me || !me.tenantId) return null
-  const canEnterTianshu = Boolean(me.superAdmin) || (me.subscribedApps ?? []).includes('tianshu')
-  if (!canEnterTianshu) return null
-  const tenantId = String(me.tenantId)
-  const subject = (me.realName || me.username || 'user').trim().slice(0, 256) || 'user'
-  let permissionCodes: string[] = []
+  if (inspection.status !== 'ok' || !inspection.profile) {
+    return null
+  }
+  const me = inspection.profile
+  const tenantId = String(me.tenantId).trim()
+  if (!tenantId) return null
+
+  const subject = (me.displayName || me.username || 'user').trim().slice(0, 256) || 'user'
+  let permissionCodes: string[] = Array.from(
+    new Set([
+      ...me.pageCodes.filter((code) => code.startsWith('tianshu.page.')),
+      ...me.actionCodes.filter((code) => code.startsWith('tianshu:')),
+    ]),
+  )
+
   try {
-    const response = await fetch('/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu', {
-      headers: {Authorization: `Bearer ${token}`, Accept: 'application/json'}, signal,
+    const response = await globalThis.fetch('/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        [STELLAR_CSRF_HEADER]: STELLAR_CSRF_HEADER_VALUE,
+      },
+      signal,
     })
+    if (response.status === 401) {
+      return null
+    }
     if (response.ok && !signal?.aborted) {
-      const result = await response.json() as {
+      const result = (await response.json()) as {
         success?: boolean
-        data?: {tenantId?: number | string; username?: string; pageCodes?: string[]; actionCodes?: string[]}
+        data?: {
+          tenantId?: number | string
+          username?: string
+          pageCodes?: string[]
+          actionCodes?: string[]
+        }
       }
       const scope = result.data
-      if (result.success && scope && String(scope.tenantId) === tenantId && scope.username === me.username
-          && Array.isArray(scope.pageCodes) && Array.isArray(scope.actionCodes)) {
-        permissionCodes = Array.from(new Set([
-          ...scope.pageCodes.filter(code => code.startsWith('tianshu.page.')),
-          ...scope.actionCodes.filter(code => code.startsWith('tianshu:')),
-        ]))
+      if (
+        result.success &&
+        scope &&
+        String(scope.tenantId) === tenantId &&
+        scope.username === me.username &&
+        Array.isArray(scope.pageCodes) &&
+        Array.isArray(scope.actionCodes)
+      ) {
+        permissionCodes = Array.from(
+          new Set([
+            ...scope.pageCodes.filter((code) => code.startsWith('tianshu.page.')),
+            ...scope.actionCodes.filter((code) => code.startsWith('tianshu:')),
+          ]),
+        )
+      } else if (result.success && scope && (String(scope.tenantId) !== tenantId || scope.username !== me.username)) {
+        permissionCodes = []
       }
     }
-  } catch {
-    // Keep the verified actor and grant no permissions if its scope cannot be loaded.
+  } catch (err) {
+    if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw err
+    }
+    // Keep the verified actor and fall back to BFF profile permissions if data-scope is unreachable.
   }
-  const expiresAt = Date.now() + 8 * 3600 * 1000
+
+  const parsedSessionExpiry = me.sessionExpiresAt ? Date.parse(me.sessionExpiresAt) : Number.NaN
+  const expiresAt =
+    Number.isFinite(parsedSessionExpiry) && parsedSessionExpiry > Date.now()
+      ? parsedSessionExpiry
+      : Date.now() + 8 * 3600 * 1000
+
+  const scopeConfig = runtimePermissionScope(
+    import.meta.env.VITE_PERMISSION_NAMESPACE,
+    import.meta.env.VITE_PERMISSION_ENVIRONMENT,
+  )
+
   const identity: PublicOAuthIdentity = {
     issuer: TIANQUAN_SESSION_ISSUER,
     subject,
     tenantId,
+    tenantCode: me.tenantCode,
     clientId: 'tianshu-web',
-    resource: window.location.origin,
+    resource: typeof window !== 'undefined' ? window.location.origin : undefined,
     accessExpiresAt: expiresAt,
+    username: me.username,
+    displayName: me.displayName,
   }
   const snapshot: PermissionSnapshot = {
     issuer: TIANQUAN_SESSION_ISSUER,
@@ -120,8 +161,8 @@ async function loadTianquanSessionAuthorization(
       tenantId,
       businessCode: 'xingyuan',
       applicationCode: 'tianshu',
-      namespaceCode: 'default',
-      environment: 'test',
+      namespaceCode: scopeConfig.namespace || 'default',
+      environment: scopeConfig.environment || 'test',
     },
     catalogVersion: '1',
     authVersion: '1',
@@ -185,45 +226,24 @@ export function AuthProvider({children}: {children: ReactNode}) {
     const generation = beginDdcSession()
     setSessionGeneration(generation)
     setDdcExpectedTenantId(undefined)
+    setSuperAdmin(false)
     setAuthorization(undefined)
     void cancelAndClearDdcQueryClient(queryClient)
     return generation
   }, [queryClient])
 
-  const loadBootstrap = useCallback(async (generation: number, verified?: PublicOAuthIdentity, signal?: AbortSignal): Promise<void> => {
-    if (!verified) {
-      try {
-        const tianquan = await loadTianquanSessionAuthorization(signal)
-        if (tianquan && isCurrentDdcSession(generation)) {
-          latestExpiresAt.current = Date.parse(tianquan.auth.snapshot.snapshotExpiresAt)
-          setDdcExpectedTenantId(tianquan.auth.identity.tenantId)
-          setDdcPermissionContext(tianquan.auth.snapshot, tianquan.auth.binding)
-          setSuperAdmin(tianquan.superAdmin)
-          setAuthorization(tianquan.auth)
-          return
-        }
-      } catch {
-        // Fall back to standard OAuth2 gateway auth below
-      }
-    }
-    const identity = verified ?? await gatewayAuth.identity(signal)
-    if (!identity || !isCurrentDdcSession(generation)) return
+  const loadBootstrap = useCallback(async (generation: number, signal?: AbortSignal): Promise<void> => {
     const captured = gatewayAuth.context.capture(signal)
-    const snapshot = await gatewayAuth.bootstrap<unknown>('/api/v1/authorization/effective-permissions', captured.signal)
+    const tianquan = await loadTianquanSessionAuthorization(captured.signal)
     captured.assertCurrent()
-    const scope = runtimePermissionScope(import.meta.env.VITE_PERMISSION_NAMESPACE, import.meta.env.VITE_PERMISSION_ENVIRONMENT)
-    if (!isPermissionSnapshot(snapshot) || snapshot.issuer !== identity.issuer || snapshot.subject !== identity.subject
-      || snapshot.catalogScope.tenantId !== identity.tenantId || snapshot.catalogScope.businessCode !== 'xingyuan'
-      || snapshot.catalogScope.applicationCode !== 'tianshu'
-      || snapshot.catalogScope.namespaceCode !== scope.namespace
-      || snapshot.catalogScope.environment !== scope.environment
-      || Date.parse(snapshot.snapshotExpiresAt) <= Date.now()) throw new Error('AUTH_CATALOG_SCOPE_MISMATCH')
-    if (!isCurrentDdcSession(generation)) return
-    const binding = snapshotContext(snapshot, captured.epoch)
-    latestExpiresAt.current = Date.parse(snapshot.snapshotExpiresAt)
-    setDdcExpectedTenantId(identity.tenantId)
-    setDdcPermissionContext(snapshot, binding)
-    setAuthorization({identity, snapshot, binding})
+    if (!tianquan || !isCurrentDdcSession(generation)) return
+    const binding = snapshotContext(tianquan.auth.snapshot, captured.epoch)
+    const nextAuth: TianshuAuthorization = { ...tianquan.auth, binding }
+    latestExpiresAt.current = Date.parse(nextAuth.snapshot.snapshotExpiresAt)
+    setDdcExpectedTenantId(nextAuth.identity.tenantId)
+    setDdcPermissionContext(nextAuth.snapshot, nextAuth.binding)
+    setSuperAdmin(tianquan.superAdmin)
+    setAuthorization(nextAuth)
   }, [])
 
   const clearAuthorization = useCallback(() => {
@@ -251,8 +271,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       setError(undefined)
       setLoading(true)
       try {
-        const identity = await gatewayAuth.login(returnTo, controller.signal)
-        if (identity && !controller.signal.aborted) await loadBootstrap(generation, identity)
+        await gatewayAuth.login(returnTo)
       } catch {
         if (!controller.signal.aborted && isCurrentDdcSession(generation)) {
           setError(new AdminMessageError('auth.loginFailed'))
@@ -262,15 +281,15 @@ export function AuthProvider({children}: {children: ReactNode}) {
         if (!controller.signal.aborted && isCurrentDdcSession(generation)) setLoading(false)
       }
     })
-  }, [beginSession, loadBootstrap, runSessionTransition])
+  }, [beginSession, runSessionTransition])
 
-  const logout = useCallback(async (sso = false) => {
+  const logout = useCallback(async () => {
     await runSessionTransition(async () => {
       const generation = beginSession()
       setError(undefined)
       setLoading(true)
       try {
-        await gatewayAuth.logout(sso)
+        await gatewayAuth.logout()
       } catch {
         if (isCurrentDdcSession(generation)) setError(new AdminMessageError('auth.logoutFailed'))
       } finally {
@@ -295,7 +314,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
       if (!active) return
       const generation = beginSession()
       setLoading(true)
-      void loadBootstrap(generation, undefined, controller.signal)
+      void loadBootstrap(generation, controller.signal)
         .catch(failure => {
           if (active && isCurrentDdcSession(generation)) setError(failure instanceof Error ? failure : new AdminMessageError('auth.loginFailed'))
         })
@@ -303,14 +322,23 @@ export function AuthProvider({children}: {children: ReactNode}) {
           if (active && isCurrentDdcSession(generation)) setLoading(false)
         })
     })
+    const unsubscribeEvents = subscribeTianquanSessionEvents((event) => {
+      if (!active) return
+      if (event.type === 'LOGGED_OUT') {
+        clearAuthorization()
+      } else if (event.type === 'SESSION_UPDATED') {
+        refreshAuthorization()
+      }
+    })
     return () => {
       active = false
+      unsubscribeEvents()
       controller.abort()
       pendingLogin.current?.abort()
       beginDdcSession()
       void cancelAndClearDdcQueryClient(queryClient)
     }
-  }, [beginSession, loadBootstrap, queryClient])
+  }, [beginSession, clearAuthorization, loadBootstrap, queryClient, refreshAuthorization])
 
   useEffect(() => {
     if (!authorization) return

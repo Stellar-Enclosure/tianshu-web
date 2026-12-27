@@ -1,4 +1,9 @@
-import { readTianquanAccessToken } from '../auth/tianquanSession'
+import {
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import { gatewayAuth } from '../auth/gatewayAuth'
+import { handleDdcUnauthorized } from './client'
 
 export interface I18nLocaleItem {
   id: string
@@ -61,9 +66,8 @@ interface Envelope<T> {
 }
 
 function i18nV2BasePrefix(): string {
-  const base = import.meta.env.BASE_URL || '/'
-  if (base === '/') return '/api/v1/tianshu/i18n'
-  return `${base.replace(/\/$/, '')}/api/v1/tianshu/i18n`
+  const base = gatewayAuth.apiBaseUrl().replace(/\/$/, '')
+  return `${base}/api/v1/tianshu/i18n`
 }
 
 async function i18nV2Request<T>(
@@ -85,10 +89,9 @@ async function i18nV2Request<T>(
   }
   const qs = params.toString()
   const url = `${i18nV2BasePrefix()}${path}${qs ? `?${qs}` : ''}`
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  const token = readTianquanAccessToken()
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    [STELLAR_CSRF_HEADER]: STELLAR_CSRF_HEADER_VALUE,
   }
   if (options?.body !== undefined) {
     headers['Content-Type'] = 'application/json'
@@ -100,6 +103,9 @@ async function i18nV2Request<T>(
     signal: options?.signal,
     credentials: 'same-origin',
   })
+  if (resp.status === 401) {
+    handleDdcUnauthorized()
+  }
   const text = await resp.text()
   const parsed = text
     ? (JSON.parse(text) as Envelope<T>)

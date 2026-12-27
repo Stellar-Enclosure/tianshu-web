@@ -1,6 +1,11 @@
-import {ApiError, createHttpClient, PublicOAuthError} from '@stellar-enclosure/stellar-enclosure-web-shared'
+import {
+  ApiError,
+  createHttpClient,
+  PublicOAuthError,
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+} from '@stellar-enclosure/stellar-enclosure-web-shared'
 import {gatewayAuth} from '../auth/gatewayAuth'
-import {readTianquanAccessToken, TIANQUAN_SESSION_ISSUER} from '../auth/tianquanSession'
 import type {PermissionSnapshot, PermissionSnapshotContext} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import type {PageResultRecord, ResultEnvelope} from './types'
 
@@ -13,15 +18,6 @@ export type DdcRequestContext = Readonly<{
 }>
 
 const TENANT_HEADER = 'X-Egon-Tianshu-Tenant'
-
-function tianquanApiBaseUrl(): string {
-  const configured = (import.meta.env.VITE_BASE_PATH ?? '/').replace(/\/$/, '')
-  return configured === '' || configured === '/' ? '' : configured
-}
-
-function isTianquanSession(): boolean {
-  return permissionContext?.snapshot.issuer === TIANQUAN_SESSION_ISSUER
-}
 
 let unauthorizedHandler: UnauthorizedHandler = () => {}
 let tenantMismatchHandler: TenantMismatchHandler = () => {}
@@ -39,10 +35,16 @@ export const requireDdcPermissionContext = () => {
 }
 const fetchResponse: typeof fetch = (...args) => globalThis.fetch(...args)
 
+export const handleDdcUnauthorized = (): void => {
+  gatewayAuth.invalidate()
+  unauthorizedHandler()
+  gatewayAuth.redirectToLogin()
+}
+
 function requestError(failure: unknown): never {
   if (failure instanceof DOMException && failure.name === 'AbortError') throw failure
   if (failure instanceof PublicOAuthError && failure.code === 'AUTHORIZATION_REQUIRED') {
-    unauthorizedHandler()
+    handleDdcUnauthorized()
     throw new DdcApiError(401, failure.code, 'TIANSHU_AUTHORIZATION_REQUIRED')
   }
   if (failure instanceof ApiError || failure instanceof DdcApiError) {
@@ -143,56 +145,21 @@ const requestEnvelope = async (
   try {
     const tenant = requireDdcExpectedTenantId()
     headers.set(TENANT_HEADER, encodeURIComponent(tenant))
-    if (isTianquanSession()) {
-      const token = readTianquanAccessToken()
-      if (!token) {
-        throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', 'TIANSHU_AUTHORIZATION_REQUIRED')
-      }
-      headers.set('Authorization', `Bearer ${token}`)
-      headers.set('Accept', 'application/json')
-      const response = await fetchResponse(`${tianquanApiBaseUrl()}${path}`, {
-        method: options.method ?? 'GET',
-        headers,
-        body,
-        signal: options.signal,
-        credentials: 'same-origin',
-      })
-      const text = await response.text()
-      let parsed: (Partial<ResultEnvelope> & Record<string, unknown>) | undefined
-      try {
-        parsed = text ? (JSON.parse(text) as Partial<ResultEnvelope> & Record<string, unknown>) : undefined
-      } catch {
-        parsed = undefined
-      }
-      if (!response.ok) {
-        throw new DdcApiError(
-          response.status,
-          String(parsed?.code ?? response.status),
-          String(parsed?.message ?? `HTTP ${response.status}`),
-          parsed?.traceId,
-        )
-      }
-      payload = parsed ?? {}
-    } else {
-      const authority = gatewayAuth.authority(tenant)
-      const fetchWithRecovery: typeof fetch = async (input, init) => {
-        const response = await fetchResponse(input, init)
-        if (response.status === 401 && gatewayAuth.recoverUnauthorized) {
-          const recovered = await gatewayAuth.recoverUnauthorized(init?.signal ?? undefined)
-          init?.signal?.throwIfAborted()
-          if (recovered) {
-            void response.body?.cancel()
-            const retryHeaders = new Headers(init?.headers)
-            retryHeaders.set('Authorization', gatewayAuth.authority(tenant).authorizationHeader())
-            return fetchResponse(input, {...init, headers: retryHeaders})
-          }
-        }
-        return response
-      }
-      const transport = createHttpClient({baseUrl: authority.apiBaseUrl, authority, fetch: fetchWithRecovery,
-        onAuthError: status => { if (status === 401) unauthorizedHandler() }})
-      payload = await transport.request(path, {method: options.method ?? 'GET', headers, body, signal: options.signal})
-    }
+    const authority = gatewayAuth.authority()
+    const transport = createHttpClient({
+      baseUrl: authority.apiBaseUrl,
+      authority,
+      fetch: fetchResponse,
+      onAuthError: (status) => {
+        if (status === 401) handleDdcUnauthorized()
+      },
+    })
+    payload = await transport.request(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body,
+      signal: options.signal,
+    })
   } catch (failure) {
     requestError(failure)
   }
@@ -227,29 +194,23 @@ export async function ddcDownload(path: '/api/v1/tianshu/namespaces/export', bod
   try {
     if (path !== '/api/v1/tianshu/namespaces/export') throw new TypeError('Invalid export endpoint')
     const tenant = requireDdcExpectedTenantId()
-    if (isTianquanSession()) {
-      const token = readTianquanAccessToken()
-      if (!token) throw new DdcApiError(401, 'TIANSHU_AUTHORIZATION_REQUIRED', 'TIANSHU_AUTHORIZATION_REQUIRED')
-      const response = await fetchResponse(`${tianquanApiBaseUrl()}${path}`, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        signal: AbortSignal.timeout(30_000),
-        headers: {'Content-Type': 'application/json', Accept: XLSX + ', application/json',
-          [TENANT_HEADER]: encodeURIComponent(tenant), Authorization: `Bearer ${token}`},
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) {
-        throw new DdcApiError(response.status, String(response.status), `HTTP ${response.status}`)
-      }
-      return await response.blob()
-    }
-    const authority = gatewayAuth.authority(tenant)
+    const authority = gatewayAuth.authority()
     const captured = authority.context.capture()
     const signal = AbortSignal.any([captured.signal, AbortSignal.timeout(30_000)])
     captured.assertCurrent()
     const response = await fetchResponse(authority.apiBaseUrl.replace(/\/$/, '') + path, {
-      method: 'POST', credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
-      signal, headers: {'Content-Type': 'application/json', Accept: XLSX + ', application/json',
-        [TENANT_HEADER]: encodeURIComponent(tenant), Authorization: authority.authorizationHeader()},
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: XLSX + ', application/json',
+        [TENANT_HEADER]: encodeURIComponent(tenant),
+        [STELLAR_CSRF_HEADER]: STELLAR_CSRF_HEADER_VALUE,
+      },
       body: JSON.stringify(body),
     })
     captured.assertCurrent()
@@ -259,7 +220,9 @@ export async function ddcDownload(path: '/api/v1/tianshu/namespaces/export', bod
         {status?: string; code?: string; message?: string; traceId?: string} | null
       captured.assertCurrent()
       signal.throwIfAborted()
-      if (response.status === 401) { authority.invalidate(); unauthorizedHandler() }
+      if (response.status === 401) {
+        handleDdcUnauthorized()
+      }
       throw new DdcApiError(response.status, payload?.status ?? payload?.code ?? 'REQUEST_FAILED',
         payload?.message ?? 'Export failed', payload?.traceId)
     }

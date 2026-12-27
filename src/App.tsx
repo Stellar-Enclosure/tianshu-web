@@ -1,10 +1,8 @@
 import {Result} from 'antd'
-import {cloudDeliveryMessages} from './permissions/messages'
-import {gatewayAuth, LOGIN_CALLBACK, POPUP_CALLBACK} from './auth/gatewayAuth'
 import {FieldCatalogProvider} from './permissions/FieldCatalog'
 import {RequirePermission, useDdcPermission, useDdcResourceChecker, type DdcResourceKey} from './permissions/access'
 import {useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {createBrowserRouter, createMemoryRouter, Link, Navigate, RouterProvider, useMatches, useNavigate} from 'react-router-dom'
+import {createBrowserRouter, createMemoryRouter, Navigate, RouterProvider, useMatches} from 'react-router-dom'
 import {
   EmbeddedWorkbench,
   useEmbeddedWorkbench,
@@ -51,26 +49,6 @@ if (!configuredBase.startsWith('/') || configuredBase.startsWith('//')
   throw new Error('Invalid VITE_BASE_PATH')
 }
 const basePath = configuredBase === '/' ? '/' : configuredBase.replace(/\/?$/, '/')
-
-function OAuthCallback({popup}: {popup: boolean}) {
-  const [url] = useState(() => window.location.href)
-  const [state, setState] = useState<'pending' | 'done' | 'failed'>('pending')
-  const navigate = useNavigate()
-  useEffect(() => {
-    let active = true
-    void gatewayAuth.completeCallback(url, popup).then(returnTo => {
-      if (!active) return
-      if (returnTo) void navigate(returnTo, {replace: true})
-      else setState('done')
-    }, () => { if (active) setState('failed') })
-    return () => { active = false }
-  }, [url, navigate, popup])
-  const locale = navigator.language.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
-  const message = (key: string) => cloudDeliveryMessages.find(entry => entry.pageCode === 'tianshu.auth' && entry.key === key)?.defaults[locale]
-  const key = state === 'failed' ? 'auth.callbackFailed' : state === 'done' ? 'auth.callbackDone' : 'auth.callbackPending'
-  return <Result status={state === 'failed' ? 'error' : 'info'} title={message(key)}
-    extra={state === 'failed' && !popup ? <Link to="/">{message('auth.callbackBack')}</Link> : undefined} />
-}
 
 const businessPage = (path: string, resourceKey: DdcResourceKey, pageCode: string, element: ReactNode) => ({
   path,
@@ -128,8 +106,6 @@ function TianshuLanding() {
 }
 
 const routes = [
-  {path: LOGIN_CALLBACK, caseSensitive: true, element: <OAuthCallback popup={false} />},
-  {path: POPUP_CALLBACK, caseSensitive: true, element: <OAuthCallback popup />},
   {
     path: '/',
     element: (
@@ -262,8 +238,6 @@ const createWorkbenchRoutes = (
   onPresent: (presentation: Presentation, permission: ReturnType<typeof useDdcResourceChecker>, authorized: boolean) => Promise<BridgeResult> | BridgeResult,
   requestNavRef: {current: NavigationRequestFn | null},
 ) => [
-  {path: LOGIN_CALLBACK, caseSensitive: true, element: <OAuthCallback popup={false} />},
-  {path: POPUP_CALLBACK, caseSensitive: true, element: <OAuthCallback popup />},
   {
     path: '/',
     element: (

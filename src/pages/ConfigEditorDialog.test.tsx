@@ -97,7 +97,7 @@ describe('ConfigEditorDialog', () => {
     expect(screen.getByText('dev-1 / apps / orders')).toBeInTheDocument()
     const [url, request] = vi.mocked(fetch).mock.calls[0]
     expect(new URL(String(url)).pathname).toBe('/api/v1/tianshu/configs/preview')
-    expect(request).toMatchObject({method: 'POST', credentials: 'omit'})
+    expect(request).toMatchObject({method: 'POST', credentials: 'same-origin'})
     expect(JSON.parse(String(request?.body))).toMatchObject({configId: 'cfg-1', expectedVersion: 3, content: config.content})
     fireEvent.change(editor, {target: {value: 'feature: {}'}})
     await waitFor(() => expect(screen.queryByText('feature.removed')).toBeNull())

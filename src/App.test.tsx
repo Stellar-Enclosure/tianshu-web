@@ -4,7 +4,6 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {renderWithQueryClient} from './test/renderWithQueryClient'
 import {authorizationFixture} from './test/permissionFixture'
 import App from './App'
-import {gatewayAuth} from './auth/gatewayAuth'
 
 type TestAuthState = {
   authorized: boolean
@@ -83,14 +82,12 @@ describe('App', () => {
     expect(await screen.findByText('Tianshu 管理端')).toBeInTheDocument()
   })
 
-  it('completes the exact callback before mounting the authenticated application', async () => {
-    window.history.replaceState({}, '', '/auth/oidc/callback/tianshu-1001?code=one-use&state=test-state')
-    const callback = vi.spyOn(gatewayAuth, 'completeCallback').mockResolvedValue('/bizs')
+  it('renders the unified login page when unauthenticated without browser OAuth callback routes', async () => {
+    window.history.replaceState({}, '', '/bizs')
     auth.authorized = false
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no session')))
     renderWithQueryClient(<App />)
-    await screen.findByText('Tianshu 管理端')
-    expect(callback).toHaveBeenCalledWith(expect.stringContaining('?code=one-use&state=test-state'), false)
-    expect(window.location.pathname).toBe('/bizs')
+    expect(await screen.findByText('Tianshu 管理端')).toBeInTheDocument()
   })
 
   it('renders business domains metadata at the dedicated route', async () => {

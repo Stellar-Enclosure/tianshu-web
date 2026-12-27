@@ -4,7 +4,13 @@ import {render, screen, waitFor} from '@testing-library/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {isPermissionSnapshot} from '@stellar-enclosure/stellar-enclosure-web-shared/permissions'
 import {AuthProvider, useAuth} from './AuthContext'
-import {resetTianquanSessionForTest, TIANQUAN_SESSION_ISSUER} from './tianquanSession'
+import {
+  BFF_AUTH_ME_PATH,
+  resetTianquanSessionForTest,
+  STELLAR_CSRF_HEADER,
+  STELLAR_CSRF_HEADER_VALUE,
+  TIANQUAN_SESSION_ISSUER,
+} from './tianquanSession'
 import {useDdcPermission, useModelingActions} from '../permissions/access'
 
 vi.unmock('../permissions/access')
@@ -32,33 +38,10 @@ function AuthProbe() {
   )
 }
 
-function createMemoryStorage(): Storage {
-  const store = new Map<string, string>()
-  return {
-    get length() {
-      return store.size
-    },
-    clear() {
-      store.clear()
-    },
-    getItem(key: string) {
-      return store.has(key) ? store.get(key)! : null
-    },
-    key(index: number) {
-      return Array.from(store.keys())[index] ?? null
-    },
-    removeItem(key: string) {
-      store.delete(key)
-    },
-    setItem(key: string, value: string) {
-      store.set(key, String(value))
-    },
-  }
-}
-
-describe('AuthProvider Tianquan session bootstrap', () => {
+describe('AuthProvider Zero-Token BFF session bootstrap', () => {
   beforeEach(() => {
-    vi.stubGlobal('localStorage', createMemoryStorage())
+    localStorage.clear()
+    sessionStorage.clear()
   })
 
   afterEach(() => {
@@ -67,14 +50,37 @@ describe('AuthProvider Tianquan session bootstrap', () => {
     vi.restoreAllMocks()
   })
 
-  it('scopes tenant menus to current online grants without reviving other pages', async () => {
-    localStorage.setItem('stellar.tianquan.access_token', 'tq_test_token')
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  it('scopes tenant menus via GET /bff/auth/me and /me/data-scope with X-CSRF: 1 and zero tokens', async () => {
+    const calls: Array<{url: string; init?: RequestInit}> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      const data = url.endsWith('/me/permissions') ? {tenantId: 2, username: 'operator', subscribedApps: ['tianshu']}
-        : {tenantId: 2, username: 'operator', pageCodes: ['tianshu.page.modeling.currencies'], actionCodes: ['tianshu:currency:create']}
-      return new Response(JSON.stringify({success: true, data}), {status: 200})
+      calls.push({url, init})
+      if (url === BFF_AUTH_ME_PATH) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {tenantId: '2', tenantCode: 'test1', username: 'operator', subscribedApps: ['tianshu']},
+          }),
+          {status: 200, headers: {'Content-Type': 'application/json'}},
+        )
+      }
+      if (url === '/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu') {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              tenantId: 2,
+              username: 'operator',
+              pageCodes: ['tianshu.page.modeling.currencies'],
+              actionCodes: ['tianshu:currency:create'],
+            },
+          }),
+          {status: 200, headers: {'Content-Type': 'application/json'}},
+        )
+      }
+      return new Response('not found', {status: 404})
     }))
+
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
     render(<QueryClientProvider client={queryClient}><AuthProvider><AuthProbe /></AuthProvider></QueryClientProvider>)
     await waitFor(() => expect(screen.queryByText('loading')).toBeNull())
@@ -83,26 +89,53 @@ describe('AuthProvider Tianquan session bootstrap', () => {
     expect(screen.getByTestId('canAgents').textContent).toBe('false')
     expect(screen.getByTestId('canCreate').textContent).toBe('true')
     expect(screen.getByTestId('canDelete').textContent).toBe('false')
+    expect(localStorage.length).toBe(0)
+    expect(sessionStorage.length).toBe(0)
+
+    expect(calls.map(c => c.url)).toEqual([
+      '/bff/auth/me',
+      '/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu',
+    ])
+    for (const call of calls) {
+      expect(call.init?.credentials).toBe('same-origin')
+      const headers = new Headers(call.init?.headers)
+      expect(headers.get(STELLAR_CSRF_HEADER)).toBe(STELLAR_CSRF_HEADER_VALUE)
+      expect(headers.has('Authorization')).toBe(false)
+    }
   })
 
-  it('authorizes system superAdmin via Tianquan session token with a valid HTTPS snapshot issuer', async () => {
-    localStorage.setItem('stellar.tianquan.access_token', 'tq_test_superadmin_token')
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/me/data-scope?appCode=tianshu')
-      ? new Response(JSON.stringify({success: true, data: {tenantId: 1, username: 'stellar-tester', pageCodes: ['tianshu.page.dashboard'], actionCodes: []}}), {status: 200})
-      : new Response(JSON.stringify({
-        success: true,
-        code: 200,
-        message: 'OK',
-        data: {
-          tenantId: 1,
-          tenantCode: 'control',
-          superAdmin: true,
-          username: 'stellar-tester',
-          realName: '星垣超管',
-          subscribedApps: ['tianquan', 'tianshu'],
-        },
-      }), {status: 200, headers: {'Content-Type': 'application/json'}}),
-    ))
+  it('authorizes system superAdmin via /bff/auth/me cookie session with a valid HTTPS snapshot issuer', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers)
+      expect(init?.credentials).toBe('same-origin')
+      expect(headers.get(STELLAR_CSRF_HEADER)).toBe(STELLAR_CSRF_HEADER_VALUE)
+      expect(headers.has('Authorization')).toBe(false)
+
+      return String(input) === '/tianquan/api/v1/tianquan/me/data-scope?appCode=tianshu'
+        ? new Response(
+            JSON.stringify({
+              success: true,
+              data: {tenantId: 1, username: 'stellar-tester', pageCodes: ['tianshu.page.dashboard'], actionCodes: []},
+            }),
+            {status: 200, headers: {'Content-Type': 'application/json'}},
+          )
+        : new Response(
+            JSON.stringify({
+              success: true,
+              code: 200,
+              message: 'OK',
+              data: {
+                tenantId: '1',
+                tenantCode: 'control',
+                superAdmin: true,
+                username: 'stellar-tester',
+                displayName: '星垣超管',
+                subscribedApps: ['tianquan', 'tianshu'],
+              },
+            }),
+            {status: 200, headers: {'Content-Type': 'application/json'}},
+          )
+    }))
 
     const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}})
     render(

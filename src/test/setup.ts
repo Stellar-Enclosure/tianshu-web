@@ -74,11 +74,11 @@ vi.mock('../permissions/FieldCatalog', () => ({useDdcWritable: () => true,
 
 beforeEach(() => {
   setDdcExpectedTenantId('1001')
+  vi.spyOn(gatewayAuth, 'redirectToLogin').mockImplementation(() => {})
   vi.spyOn(gatewayAuth, 'apiBaseUrl').mockReturnValue('https://tianshu.example.invalid')
   vi.spyOn(gatewayAuth, 'authority').mockImplementation(() => ({
-    apiBaseUrl: gatewayAuth.apiBaseUrl(), context: gatewayAuth.context,
-    resource: 'https://tianshu.example.invalid/resource',
-    authorizationHeader: () => 'Bearer tianshu-resource-token',
+    apiBaseUrl: gatewayAuth.apiBaseUrl(),
+    context: gatewayAuth.context,
     invalidate: () => gatewayAuth.context.invalidate(),
   }))
 })
